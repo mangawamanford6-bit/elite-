@@ -82,7 +82,10 @@
         </div>
     </div>
 
-    <div class="footer">About Elite Schools — Contact: 0883807270</div>
+    <div class="footer">
+        About Elite Schools — Contact: 0883807270<br>
+        <span style="font-size:12px; opacity:0.85; display:block; margin-top:6px;">© 2026 Elite Schools. All Rights Reserved.</span>
+    </div>
 
     <script type="module">
         import { supabase } from './supabase-config.js';
@@ -211,7 +214,6 @@
         };
 
         window.viewClass = function() {
-            if (!confirm('View Class Level?')) return;
             const rank = getClassRank(me);
             document.getElementById('detail').innerHTML = `
                 <div class="card">
@@ -223,7 +225,6 @@
         };
 
         window.viewGrades = function() {
-            if (!confirm('View My Grades?')) return;
             const sg = me.subject_grades || {};
             const avg = averageMark(me);
             const avgDisplay = avg !== null ? convertMark(avg, me) + ' (' + avg + '%)' : 'Not graded';
@@ -261,7 +262,6 @@
         };
 
         window.viewFees = function() {
-            if (!confirm('View Fees Balance?')) return;
             const fees = me.fees ? 'MWK ' + Number(me.fees).toLocaleString() : 'Paid / None';
             const payments = Array.isArray(me.payments) ? me.payments : [];
             const history = payments.length
