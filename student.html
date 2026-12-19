@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Elite Schools - Student</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="logo.jpeg">
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { background: var(--bg); display: flex; flex-direction: column; min-height: 100vh; color: var(--text); }
+        .topbar { background: var(--topbar); color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+        .topbar h2 { font-size: 18px; }
+        .topbar-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+        .topbar-btns button { background: var(--accent); color: #fff; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+        .container { max-width: 1000px; margin: 24px auto; padding: 0 16px; flex: 1; width: 100%; }
+        .greeting { background: var(--card); padding: 18px 22px; border-radius: 16px; box-shadow: var(--shadow); margin-bottom: 20px; border-left: 6px solid var(--accent); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+        .stat-card { background: var(--card); padding: 24px 18px; border-radius: 16px; box-shadow: var(--shadow); border-left: 6px solid #2e7d32; cursor: pointer; transition: transform 0.15s; }
+        .stat-card:hover { transform: translateY(-5px); }
+        .stat-card.dark { border-left-color: #0b4d2c; }
+        .stat-card.gold { border-left-color: var(--accent); }
+        .stat-card.lime { border-left-color: #66bb6a; }
+        .stat-title { font-size: 12px; color: var(--text-muted); text-transform: uppercase; }
+        .stat-value { font-size: 22px; font-weight: 700; margin-top: 8px; }
+        .click-hint { font-size: 11px; opacity: 0.65; margin-top: 6px; }
+        .card { background: var(--card); padding: 22px; border-radius: 16px; box-shadow: var(--shadow); margin-top: 20px; }
+        h3 { margin-bottom: 12px; font-size: 17px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); font-size: 14px; }
+        th { background: var(--bg); font-size: 12px; text-transform: uppercase; }
+        .pass { color: #2e7d32; font-weight: 700; }
+        .fail { color: #c62828; font-weight: 700; }
+        .print-btn { background: #0b4d2c; color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; margin-top: 12px; }
+        .footer { background: var(--footer); color: var(--footer-text); padding: 20px; text-align: center; margin-top: 30px; font-size: 13px; }
+        .print-header { display: none; }
+        @media print {
+            .topbar, .greeting, .grid, .footer, .print-btn, .notif-panel { display: none !important; }
+            body { background: white !important; color: black !important; }
+            .card { box-shadow: none; margin: 0; padding: 0; background: white !important; color: black !important; }
+            .print-header { display: block; text-align: center; margin-bottom: 16px; border-bottom: 3px solid #0b4d2c; padding-bottom: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <h2>🌿 ELITE SCHOOLS — Student</h2>
+        <div class="topbar-btns">
+            <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 Dark</button>
+            <button class="notif-btn" onclick="toggleNotif()">🔔 <span class="notif-badge" id="notifCount">0</span></button>
+            <button onclick="toggleSettings()">⚙️ Settings</button>
+            <button onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="notif-panel" id="notifPanel">
+        <h3 style="margin-bottom:10px;">🔔 Announcements</h3>
+        <div id="notifList">No notifications yet.</div>
+    </div>
+
+    <div class="container">
+        <div class="greeting">
+            <h1 id="greeting">Good day</h1>
+            <p>Welcome, <strong><span id="user"></span></strong>! (Reg: <span id="reg"></span>)</p>
+        </div>
+
+        <div id="settingsCard" class="card" style="display:none; border-left:6px solid var(--accent);">
+            <h3>⚙️ Student Settings — Change Password</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="password" id="oldPass" placeholder="Current Password" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;">
+                <input type="password" id="newPass" placeholder="New Password (min 6)" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;">
+                <input type="password" id="confirmPass" placeholder="Confirm New Password" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;">
+                <button onclick="changePassword()" style="background:#0b4d2c;color:white;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:600;">Update Password</button>
+            </div>
+        </div>
+
+        <div class="grid" id="cards"></div>
+        <div id="detail"></div>
+
+        <div class="card">
+            <h3>📢 Announcements</h3>
+            <div id="annList">Loading...</div>
+        </div>
+    </div>
+
+    <div class="footer">About Elite Schools — Contact: 0883807270</div>
+
+    <script type="module">
+        import { supabase } from './supabase-config.js';
+        import { requireRole, hashPassword } from './auth-helper.js';
+        import './theme.js';
+
+        requireRole('student');
+
+        const username = localStorage.getItem('loggedInUser');
+        const myId = Number(localStorage.getItem('loggedInId'));
+        document.getElementById('user').textContent = username;
+        document.getElementById('reg').textContent = localStorage.getItem('loggedInReg') || '-';
+
+        const hour = new Date().getHours();
+        const greet = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
+        document.getElementById('greeting').textContent = greet + ', ' + username + '!';
+
+        const subjects = [
+            'Mathematics', 'English', 'Biology', 'Chemistry', 'Physics',
+            'History', 'Geography', 'Agriculture', 'Business Studies',
+            'Computer Studies', 'Chichewa', 'Religious Education'
+        ];
+
+        let students = [], me = null, announcements = [];
+
+        function isForm34(s) {
+            const c = (s.class_name || '').toLowerCase();
+            return c.includes('form 3') || c.includes('form 4');
+        }
+        function convertMark(mark, s) {
+            if (mark === undefined || mark === '' || isNaN(mark)) return 'Not graded';
+            const m = Number(mark);
+            if (isForm34(s)) {
+                if (m >= 85) return '1'; if (m >= 75) return '2'; if (m >= 65) return '3';
+                if (m >= 55) return '4'; if (m >= 45) return '5'; if (m >= 35) return '6';
+                if (m >= 25) return '7'; if (m >= 15) return '8'; return '9';
+            }
+            if (m >= 80) return 'A'; if (m >= 70) return 'B'; if (m >= 60) return 'C';
+            if (m >= 50) return 'D'; return 'F';
+        }
+        function averageMark(s) {
+            const sg = s.subject_grades || {};
+            const vals = Object.values(sg).filter(v => v !== '' && !isNaN(v)).map(Number);
+            if (vals.length === 0) return null;
+            return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+        }
+        function getClassRank(student) {
+            if (!student.class_name) return null;
+            const sameClass = students.filter(s =>
+                (s.class_name || '').toLowerCase() === student.class_name.toLowerCase()
+            );
+            const withMarks = sameClass
+                .map(s => ({ name: s.name, avg: averageMark(s) }))
+                .filter(x => x.avg !== null)
+                .sort((a, b) => b.avg - a.avg);
+            const pos = withMarks.findIndex(x => x.name === student.name) + 1;
+            if (pos === 0) return null;
+            const suffix = n => n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th';
+            return pos + suffix(pos) + ' out of ' + withMarks.length;
+        }
+
+        async function loadAll() {
+            const [{ data: sData }, { data: aData }] = await Promise.all([
+                supabase.from('students').select('*'),
+                supabase.from('announcements').select('*').order('created_at', { ascending: false })
+            ]);
+            students = sData || [];
+            announcements = aData || [];
+            me = students.find(s => s.id === myId) || students.find(s => (s.name || '').toLowerCase() === username.toLowerCase());
+            renderCards();
+            renderAnnouncements();
+        }
+
+        function renderAnnouncements() {
+            document.getElementById('annList').innerHTML = announcements.length
+                ? announcements.map(a => `
+                    <div style="background:var(--bg);padding:10px 14px;border-radius:10px;margin-bottom:8px;">
+                        <strong>${a.title}</strong> <small>(${new Date(a.created_at).toLocaleDateString()})</small>
+                        <p style="font-size:14px;margin-top:4px;">${a.message}</p>
+                    </div>`).join('')
+                : '<p style="opacity:0.7;font-size:13px;">No announcements yet.</p>';
+
+            document.getElementById('notifCount').textContent = announcements.length;
+            document.getElementById('notifList').innerHTML = announcements.length
+                ? announcements.slice(0, 5).map(a => `<div class="notif-item"><strong>${a.title}</strong><br><small>${a.message}</small></div>`).join('')
+                : 'No notifications yet.';
+        }
+
+        function renderCards() {
+            const cards = document.getElementById('cards');
+            if (!me) {
+                cards.innerHTML = '<div class="card">No student record found. Contact Admin.</div>';
+                return;
+            }
+            const avg = averageMark(me);
+            const avgDisplay = avg !== null ? convertMark(avg, me) + ' (' + avg + '%)' : 'Not graded';
+            const fees = me.fees ? 'MWK ' + Number(me.fees).toLocaleString() : 'Paid / None';
+
+            cards.innerHTML = `
+                <div class="stat-card dark" onclick="viewClass()">
+                    <div class="stat-title">Class Level</div>
+                    <div class="stat-value">${me.class_name || 'Not set'}</div>
+                    <div class="click-hint">Click to view class level</div>
+                </div>
+                <div class="stat-card lime" onclick="viewGrades()">
+                    <div class="stat-title">My Grades</div>
+                    <div class="stat-value">${avgDisplay}</div>
+                    <div class="click-hint">Click to see every subject grade</div>
+                </div>
+                <div class="stat-card gold" onclick="viewFees()">
+                    <div class="stat-title">Fees Balance</div>
+                    <div class="stat-value" style="font-size:18px;">${fees}</div>
+                    <div class="click-hint">Click for fees & payments</div>
+                </div>
+            `;
+        }
+
+        window.toggleNotif = function() {
+            const p = document.getElementById('notifPanel');
+            p.style.display = p.style.display === 'block' ? 'none' : 'block';
+        };
+
+        window.toggleSettings = function() {
+            const c = document.getElementById('settingsCard');
+            c.style.display = c.style.display === 'none' ? 'block' : 'none';
+        };
+
+        window.viewClass = function() {
+            if (!confirm('View Class Level?')) return;
+            const rank = getClassRank(me);
+            document.getElementById('detail').innerHTML = `
+                <div class="card">
+                    <h3>Class Level</h3>
+                    <p style="font-size:18px;"><strong>${me.name}</strong> is in <strong>${me.class_name || 'Not set'}</strong>.</p>
+                    ${rank ? `<p style="margin-top:10px;"><strong>🏆 Class Position:</strong> ${rank}</p>` : ''}
+                </div>
+            `;
+        };
+
+        window.viewGrades = function() {
+            if (!confirm('View My Grades?')) return;
+            const sg = me.subject_grades || {};
+            const avg = averageMark(me);
+            const avgDisplay = avg !== null ? convertMark(avg, me) + ' (' + avg + '%)' : 'Not graded';
+
+            const rows = subjects.map(sub => {
+                const val = sg[sub];
+                const shown = (val !== undefined && val !== '')
+                    ? '<strong>' + convertMark(val, me) + '</strong> (' + val + '%)'
+                    : '<span style="opacity:0.6;">Not graded</span>';
+                return `<tr><td>${sub}</td><td>${shown}</td></tr>`;
+            }).join('');
+
+            const rank = getClassRank(me);
+            const pass = avg === null ? null : avg >= 50;
+            const passText = pass === null ? 'Not graded' : (pass ? '<span class="pass">PASS ✅</span>' : '<span class="fail">FAIL ❌</span>');
+
+            document.getElementById('detail').innerHTML = `
+                <div class="card" id="reportCard">
+                    <div class="print-header">
+                        <h1>ELITE SCHOOLS</h1>
+                        <p>"Learn, Succeed, Impact" — Contact: 0883807270</p>
+                    </div>
+                    <h3>My Grades — Subject by Subject</h3>
+                    <p style="opacity:0.7;margin-bottom:10px;">${me.name} • ${me.class_name || '-'} • ${me.reg_number || ''}</p>
+                    <table>
+                        <tr><th>Subject</th><th>Grade</th></tr>
+                        ${rows}
+                        <tr style="background:var(--bg);"><td><strong>Average</strong></td><td><strong>${avgDisplay}</strong></td></tr>
+                        <tr><td><strong>Class Position</strong></td><td><strong>${rank || 'Not ranked yet'}</strong></td></tr>
+                        <tr><td><strong>Status</strong></td><td>${passText}</td></tr>
+                    </table>
+                    <button class="print-btn" onclick="window.print()">🖨️ Print Report Card</button>
+                </div>
+            `;
+        };
+
+        window.viewFees = function() {
+            if (!confirm('View Fees Balance?')) return;
+            const fees = me.fees ? 'MWK ' + Number(me.fees).toLocaleString() : 'Paid / None';
+            const payments = Array.isArray(me.payments) ? me.payments : [];
+            const history = payments.length
+                ? `<table><tr><th>Date</th><th>Amount Paid</th></tr>${payments.map(p => `<tr><td>${p.date}</td><td>MWK ${Number(p.amount).toLocaleString()}</td></tr>`).join('')}</table>`
+                : '<p style="opacity:0.7;">No payments recorded yet.</p>';
+            document.getElementById('detail').innerHTML = `
+                <div class="card">
+                    <h3>Fees Balance</h3>
+                    <p style="font-size:18px;">Outstanding balance: <strong>${fees}</strong></p>
+                    <h3 style="margin-top:18px;">Payment History</h3>
+                    ${history}
+                </div>
+            `;
+        };
+
+        window.changePassword = async function() {
+            if (!me) { alert('Student record not found'); return; }
+            const oldP = document.getElementById('oldPass').value.trim();
+            const newP = document.getElementById('newPass').value.trim();
+            const confP = document.getElementById('confirmPass').value.trim();
+
+            if (newP.length < 6) { alert('New password must be at least 6 characters'); return; }
+            if (newP !== confP) { alert('New passwords do not match'); return; }
+
+            const oldHash = await hashPassword(oldP);
+            if (me.password_hash !== oldHash) { alert('Current password is wrong'); return; }
+
+            const newHash = await hashPassword(newP);
+            await supabase.from('students').update({ password_hash: newHash }).eq('id', me.id);
+            alert('Password changed successfully!');
+            document.getElementById('settingsCard').style.display = 'none';
+            loadAll();
+        };
+
+        window.logout = function() {
+            localStorage.removeItem('loggedInUser');
+            localStorage.removeItem('loggedInRole');
+            localStorage.removeItem('loggedInId');
+            localStorage.removeItem('loggedInReg');
+            window.location.href = 'index.html';
+        };
+
+        loadAll();
+    </script>
+</body>
+</html>

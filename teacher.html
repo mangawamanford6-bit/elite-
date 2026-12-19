@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Elite Schools - Teacher</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="logo.jpeg">
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { background: var(--bg); display: flex; flex-direction: column; min-height: 100vh; color: var(--text); }
+        .topbar { background: var(--topbar); color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+        .topbar h2 { font-size: 18px; }
+        .topbar-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+        .topbar-btns button { background: var(--accent); color: #fff; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+        .container { max-width: 1050px; margin: 24px auto; padding: 0 16px; flex: 1; width: 100%; }
+        .greeting { background: var(--card); padding: 18px 22px; border-radius: 16px; box-shadow: var(--shadow); margin-bottom: 20px; border-left: 6px solid var(--accent); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .stat-card { background: var(--card); padding: 18px; border-radius: 14px; box-shadow: var(--shadow); border-left: 6px solid #2e7d32; }
+        .stat-card.dark { border-left-color: #0b4d2c; }
+        .stat-card.gold { border-left-color: var(--accent); }
+        .stat-title { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+        .stat-value { font-size: 22px; font-weight: 700; margin-top: 6px; }
+        .card { background: var(--card); padding: 20px; border-radius: 16px; box-shadow: var(--shadow); margin-bottom: 20px; }
+        h3 { margin-bottom: 12px; font-size: 17px; }
+        input.search { width: 100%; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; outline: none; background: var(--input-bg); color: var(--input-text); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); font-size: 14px; }
+        th { background: var(--bg); font-size: 12px; text-transform: uppercase; }
+        button.grade { background: #2e7d32; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        button.primary { background: linear-gradient(90deg, #0b4d2c, #2e7d32); color: white; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        .subject-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 12px; }
+        .subject-row { display: flex; justify-content: space-between; align-items: center; background: var(--bg); padding: 8px 12px; border-radius: 8px; }
+        .subject-row input { width: 75px; padding: 6px; border: 1px solid var(--border); border-radius: 6px; text-align: center; background: var(--input-bg); color: var(--input-text); }
+        button.save-grades { background: var(--accent); color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; margin-top: 12px; }
+        .footer { background: var(--footer); color: var(--footer-text); padding: 20px; text-align: center; margin-top: 30px; font-size: 13px; }
+        .ann-box { background: var(--bg); padding: 10px 14px; border-radius: 10px; margin-bottom: 8px; }
+        @media (max-width: 600px) { table { display: block; overflow-x: auto; } }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <h2>🌿 ELITE SCHOOLS — Teacher</h2>
+        <div class="topbar-btns">
+            <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 Dark</button>
+            <button class="notif-btn" onclick="toggleNotif()">🔔 <span class="notif-badge" id="notifCount">0</span></button>
+            <button onclick="toggleSettings()">⚙️ Settings</button>
+            <button onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="notif-panel" id="notifPanel">
+        <h3 style="margin-bottom:10px;">🔔 Announcements</h3>
+        <div id="notifList">No notifications yet.</div>
+    </div>
+
+    <div class="container">
+        <div class="greeting">
+            <h1 id="greeting">Good day</h1>
+            <p>Welcome back, <strong><span id="user"></span></strong>!</p>
+        </div>
+
+        <div id="settingsCard" class="card" style="display:none; border-left:6px solid var(--accent);">
+            <h3>⚙️ Teacher Settings — Change Password</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="password" id="oldPass" placeholder="Current Password" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;">
+                <input type="password" id="newPass" placeholder="New Password (min 6)" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;">
+                <input type="password" id="confirmPass" placeholder="Confirm New Password" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;">
+                <button class="primary" onclick="changePassword()">Update Password</button>
+            </div>
+        </div>
+
+        <div class="grid" id="stats"></div>
+
+        <div class="card">
+            <h3>📢 Announcements</h3>
+            <div id="annList">Loading...</div>
+        </div>
+
+        <div class="card">
+            <h3>📊 Bulk Upload Results (CSV / Excel)</h3>
+            <p style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">
+                CSV columns: <strong>Reg Number</strong> followed by subjects.
+                <a href="#" onclick="downloadTemplate(event)" style="color:var(--accent);">Download CSV Template</a>
+            </p>
+            <input type="file" id="csvFile" accept=".csv" style="padding:8px;border:1px solid var(--border);border-radius:8px;width:100%;background:var(--input-bg);color:var(--input-text);">
+            <button class="primary" style="margin-top:10px;" onclick="uploadCSV()">Upload & Save Grades</button>
+            <p id="uploadStatus" style="margin-top:8px;font-size:13px;"></p>
+        </div>
+
+        <div class="card">
+            <h3>Students & Individual Grading</h3>
+            <input class="search" id="searchStudent" placeholder="🔍 Search name or Reg Number..." oninput="render()">
+            <table>
+                <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Action</th></tr></thead>
+                <tbody id="studentList"></tbody>
+            </table>
+        </div>
+
+        <div id="gradePanel"></div>
+    </div>
+
+    <div class="footer">About Elite Schools — Contact: 0883807270</div>
+
+    <script type="module">
+        import { supabase } from './supabase-config.js';
+        import { requireRole, hashPassword } from './auth-helper.js';
+        import './theme.js';
+
+        requireRole('teacher');
+
+        const user = localStorage.getItem('loggedInUser');
+        const myId = Number(localStorage.getItem('loggedInId'));
+        document.getElementById('user').textContent = user;
+
+        const hour = new Date().getHours();
+        const greet = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
+        document.getElementById('greeting').textContent = greet + ', ' + user + '!';
+
+        let students = [], announcements = [], me = null;
+        const subjects = [
+            'Mathematics', 'English', 'Biology', 'Chemistry', 'Physics',
+            'History', 'Geography', 'Agriculture', 'Business Studies',
+            'Computer Studies', 'Chichewa', 'Religious Education'
+        ];
+
+        function isForm34(s) {
+            const c = (s.class_name || '').toLowerCase();
+            return c.includes('form 3') || c.includes('form 4');
+        }
+        function convertMark(mark, s) {
+            if (mark === undefined || mark === '' || isNaN(mark)) return 'Not graded';
+            const m = Number(mark);
+            if (isForm34(s)) {
+                if (m >= 85) return '1'; if (m >= 75) return '2'; if (m >= 65) return '3';
+                if (m >= 55) return '4'; if (m >= 45) return '5'; if (m >= 35) return '6';
+                if (m >= 25) return '7'; if (m >= 15) return '8'; return '9';
+            }
+            if (m >= 80) return 'A'; if (m >= 70) return 'B'; if (m >= 60) return 'C';
+            if (m >= 50) return 'D'; return 'F';
+        }
+        function averageMark(s) {
+            const sg = s.subject_grades || {};
+            const vals = Object.values(sg).filter(v => v !== '' && !isNaN(v)).map(Number);
+            if (vals.length === 0) return null;
+            return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+        }
+
+        async function loadAll() {
+            const [{ data: sData }, { data: aData }, { data: tData }] = await Promise.all([
+                supabase.from('students').select('*'),
+                supabase.from('announcements').select('*').order('created_at', { ascending: false }),
+                supabase.from('teachers').select('*')
+            ]);
+            students = sData || [];
+            announcements = aData || [];
+            me = (tData || []).find(t => t.id === myId);
+            render();
+        }
+
+        function render() {
+            const graded = students.filter(s => s.subject_grades && Object.keys(s.subject_grades).length > 0).length;
+            document.getElementById('stats').innerHTML = `
+                <div class="stat-card dark"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
+                <div class="stat-card"><div class="stat-title">Students Graded</div><div class="stat-value">${graded}</div></div>
+                <div class="stat-card gold"><div class="stat-title">Subjects</div><div class="stat-value">${subjects.length}</div></div>
+            `;
+
+            document.getElementById('annList').innerHTML = announcements.length
+                ? announcements.map(a => `
+                    <div class="ann-box">
+                        <strong>${a.title}</strong> <small>(${new Date(a.created_at).toLocaleDateString()})</small>
+                        <p style="font-size:14px;margin-top:4px;">${a.message}</p>
+                    </div>`).join('')
+                : '<p style="opacity:0.7;font-size:13px;">No announcements yet.</p>';
+
+            document.getElementById('notifCount').textContent = announcements.length;
+            document.getElementById('notifList').innerHTML = announcements.length
+                ? announcements.slice(0, 5).map(a => `<div class="notif-item"><strong>${a.title}</strong><br><small>${a.message}</small></div>`).join('')
+                : 'No notifications yet.';
+
+            const search = (document.getElementById('searchStudent')?.value || '').toLowerCase();
+            const filtered = students.filter(s =>
+                (s.name || '').toLowerCase().includes(search) || (s.reg_number || '').toLowerCase().includes(search)
+            );
+            document.getElementById('studentList').innerHTML = filtered.length
+                ? filtered.map(s => `
+                    <tr>
+                        <td><strong>${s.reg_number || '-'}</strong></td>
+                        <td>${s.name}</td>
+                        <td>${s.class_name || '-'}</td>
+                        <td><button class="grade" onclick="openGrades(${s.id})">Enter Grades</button></td>
+                    </tr>`).join('')
+                : '<tr><td colspan="4" class="empty">No students found.</td></tr>';
+        }
+
+        window.toggleNotif = function() {
+            const p = document.getElementById('notifPanel');
+            p.style.display = p.style.display === 'block' ? 'none' : 'block';
+        };
+
+        window.toggleSettings = function() {
+            const c = document.getElementById('settingsCard');
+            c.style.display = c.style.display === 'none' ? 'block' : 'none';
+        };
+
+        window.openGrades = function(id) {
+            const s = students.find(x => x.id === id);
+            const sg = s.subject_grades || {};
+            document.getElementById('gradePanel').innerHTML = `
+                <div class="card">
+                    <h3>Enter Grades for ${s.name} (${s.class_name || ''}) — ${s.reg_number || ''}</h3>
+                    <div class="subject-grid">
+                        ${subjects.map(sub => `
+                            <div class="subject-row">
+                                <label>${sub}</label>
+                                <input id="grade-${sub.replace(/\s+/g,'-')}" type="number" min="0" max="100"
+                                    value="${sg[sub] !== undefined ? sg[sub] : ''}" placeholder="0-100">
+                            </div>`).join('')}
+                    </div>
+                    <button class="save-grades" onclick="saveGrades(${id})">💾 Save All Grades</button>
+                </div>
+            `;
+            document.getElementById('gradePanel').scrollIntoView({ behavior: 'smooth' });
+        };
+
+        window.saveGrades = async function(id) {
+            const s = students.find(x => x.id === id);
+            const sg = {};
+            subjects.forEach(sub => {
+                const el = document.getElementById('grade-' + sub.replace(/\s+/g,'-'));
+                const val = el ? el.value.trim() : '';
+                if (val !== '') sg[sub] = Number(val);
+            });
+            await supabase.from('students').update({ subject_grades: sg }).eq('id', id);
+            alert('Grades saved for ' + s.name + '!');
+            document.getElementById('gradePanel').innerHTML = '';
+            loadAll();
+        };
+
+        window.downloadTemplate = function(e) {
+            e.preventDefault();
+            const header = ['Reg Number', ...subjects].join(',');
+            const sample = ['ES/2026/001', '85', '78', '80', '75', '70', '82', '88', '90', '76', '84', '79', '80'].join(',');
+            const blob = new Blob([header + '\n' + sample], { type: 'text/csv' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'elite_schools_results_template.csv';
+            a.click();
+        };
+
+        window.uploadCSV = async function() {
+            const file = document.getElementById('csvFile').files[0];
+            const status = document.getElementById('uploadStatus');
+            if (!file) { alert('Choose a CSV file first'); return; }
+
+            const text = await file.text();
+            const lines = text.trim().split(/\r?\n/);
+            if (lines.length < 2) { alert('CSV file is empty'); return; }
+
+            const headers = lines[0].split(',').map(h => h.trim());
+            let updatedCount = 0;
+
+            for (let i = 1; i < lines.length; i++) {
+                const row = lines[i].split(',').map(c => c.trim());
+                if (!row[0]) continue;
+                const student = students.find(s => (s.reg_number || '').toLowerCase() === row[0].toLowerCase());
+                if (!student) continue;
+
+                const sg = { ...(student.subject_grades || {}) };
+                headers.forEach((h, idx) => {
+                    if (idx === 0) return;
+                    const val = row[idx];
+                    if (val !== undefined && val !== '' && !isNaN(val)) sg[h] = Number(val);
+                });
+
+                await supabase.from('students').update({ subject_grades: sg }).eq('id', student.id);
+                updatedCount++;
+            }
+
+            status.textContent = `✅ Updated grades for ${updatedCount} student(s).`;
+            loadAll();
+        };
+
+        window.changePassword = async function() {
+            if (!me) { alert('Teacher record not found'); return; }
+            const oldP = document.getElementById('oldPass').value.trim();
+            const newP = document.getElementById('newPass').value.trim();
+            const confP = document.getElementById('confirmPass').value.trim();
+
+            if (newP.length < 6) { alert('New password must be at least 6 characters'); return; }
+            if (newP !== confP) { alert('New passwords do not match'); return; }
+
+            const oldHash = await hashPassword(oldP);
+            if (me.password_hash !== oldHash) { alert('Current password is wrong'); return; }
+
+            const newHash = await hashPassword(newP);
+            await supabase.from('teachers').update({ password_hash: newHash }).eq('id', me.id);
+            alert('Password changed successfully!');
+            document.getElementById('settingsCard').style.display = 'none';
+            loadAll();
+        };
+
+        window.logout = function() {
+            localStorage.removeItem('loggedInUser');
+            localStorage.removeItem('loggedInRole');
+            localStorage.removeItem('loggedInId');
+            localStorage.removeItem('loggedInReg');
+            window.location.href = 'index.html';
+        };
+
+        loadAll();
+    </script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+:root {
+  --bg: #eef6f0;
+  --card: #ffffff;
+  --text: #0b4d2c;
+  --text-muted: #5a7a63;
+  --border: #c8e6c9;
+  --topbar: linear-gradient(90deg, #0b4d2c, #2e7d32);
+  --footer: #0b4d2c;
+  --footer-text: #d7eadf;
+  --input-bg: #ffffff;
+  --input-text: #111;
+  --shadow: 0 6px 16px rgba(11,77,44,0.10);
+  --accent: #d98f00;
+}
+
+[data-theme="dark"] {
+  --bg: #0e1712;
+  --card: #18241d;
+  --text: #e3f2e8;
+  --text-muted: #8ab59a;
+  --border: #2b4234;
+  --topbar: linear-gradient(90deg, #051a0f, #0b4d2c);
+  --footer: #051a0f;
+  --footer-text: #9cc4aa;
+  --input-bg: #1f2f26;
+  --input-text: #e3f2e8;
+  --shadow: 0 6px 16px rgba(0,0,0,0.45);
+  --accent: #f0a500;
+}
+
+body {
+  background: var(--bg) !important;
+  color: var(--text);
+}
+
+.card, .stat-card, .login-box {
+  background: var(--card) !important;
+  color: var(--text);
+  box-shadow: var(--shadow) !important;
+}
+
+.topbar { background: var(--topbar) !important; }
+.footer { background: var(--footer) !important; color: var(--footer-text) !important; }
+
+input, select, textarea {
+  background: var(--input-bg) !important;
+  color: var(--input-text) !important;
+  border-color: var(--border) !important;
+}
+
+th { background: var(--bg) !important; color: var(--text) !important; }
+td, h3, .stat-title, .stat-value, .greeting h1 { color: var(--text) !important; }
+.greeting p, .click-hint, .helper-text { color: var(--text-muted) !important; }
+
+.notif-btn {
+  position: relative;
+  background: var(--accent) !important;
+  color: #fff;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  margin-left: 6px;
+}
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: #e74c3c;
+  color: white;
+  font-size: 10px;
+  font-weight: bold;
+  padding: 2px 6px;
+  border-radius: 10px;
+}
+.notif-panel {
+  display: none;
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  width: 320px;
+  max-height: 400px;
+  overflow-y: auto;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+  padding: 14px;
+  z-index: 9999;
+}
+.notif-item {
+  background: var(--bg);
+  padding: 10px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  border-left: 4px solid var(--accent);
+}
