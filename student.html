@@ -73,19 +73,8 @@
                         <div id="dashAvatarPlaceholder" class="avatar-large-placeholder">S</div>
                         <img id="dashAvatarImg" class="avatar-large" style="display:none;" alt="Profile Photo">
                     </div>
-                    <div style="flex:1;min-width:220px;">
-                        <h2 id="welcomeHeading" style="margin:0 0 4px;">Dashboard</h2>
-                        <p id="dashSubMeta" style="margin:0 0 10px;color:var(--muted);font-size:13px;"></p>
-                        <input type="file" id="dashAvatarInput" accept="image/*" onchange="uploadAvatar(this)" style="display:none;">
-                        <button class="primary" style="padding:7px 14px;font-size:13px;" onclick="document.getElementById('dashAvatarInput').click()">Upload / Change Photo</button>
-                        <span id="avatarStatus" style="font-size:12px;color:var(--muted);margin-left:8px;"></span>
-                    </div>
                 </div>
                 <div class="grid-stats" id="dashboardStats"></div>
-                <div class="card">
-                    <h3>Recent Announcements</h3>
-                    <div id="dashAnn">Loading...</div>
-                </div>
             </section>
 
             <section id="sec-profile" class="page-section">
@@ -101,6 +90,7 @@
                             <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">Upload a clear passport-size photo (JPG/PNG). It will be resized automatically.</p>
                             <input type="file" id="avatarInput" accept="image/*" onchange="uploadAvatar(this)" style="display:none;">
                             <button class="primary" onclick="document.getElementById('avatarInput').click()">Upload Photo</button>
+                            <span id="avatarStatus" style="font-size:12px;color:var(--muted);margin-left:8px;"></span>
                         </div>
                     </div>
                     <table class="info-table">
@@ -169,7 +159,7 @@
                         <thead><tr><th>Item</th><th>Amount (MWK)</th></tr></thead>
                         <tbody id="feeParticularsBody"></tbody>
                     </table>
-                    <p style="margin-top:12px; font-size:16px;">Outstanding Balance: <strong id="invBalance">MWK 0</strong></p>
+                    <p style="margin-top:12px; font-size:16px;">Fees Balance: <strong id="invBalance">MWK 0</strong></p>
                 </div>
                 <div class="card">
                     <h3>Payment History</h3>
@@ -199,7 +189,7 @@
                                 <tbody id="currentResultsBody"></tbody>
                             </table>
                             <p style="margin-top:12px;">
-                                <strong>Average:</strong> <span id="resAverage">-</span> &nbsp;|&nbsp;
+                                <strong>Overall Average:</strong> <span id="resAverage">-</span> &nbsp;|&nbsp;
                                 <strong>Class Position:</strong> <span id="resRank">-</span> &nbsp;|&nbsp;
                                 <strong>Status:</strong> <span id="resPassFail">-</span>
                             </p>
@@ -342,7 +332,6 @@
         const file = input.files[0];
         if (!file) return;
         const status = document.getElementById('avatarStatus');
-        status.textContent = 'Uploading...';
         try {
             const dataUrl = await resizeImage(file, 240);
             const { error } = await supabase.from('students').update({ avatar: dataUrl }).eq('id', me.id);
@@ -424,13 +413,8 @@
         const avgDisplay = avg !== null ? convertMark(avg, me) + ' (' + avg + '%)' : 'Not graded';
         const fees = feesNum > 0 ? 'MWK ' + feesNum.toLocaleString() : 'Cleared';
 
-        document.getElementById('welcomeHeading').textContent = 'Dashboard — ' + me.name;
-        document.getElementById('dashSubMeta').textContent = `${me.class_name || 'Class not set'} • Reg: ${me.reg_number || '-'} • ${feesNum > 0 ? 'Fees Pending' : 'Fees Cleared'}`;
-
         document.getElementById('dashboardStats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Class Level</div><div class="stat-value">${me.class_name || 'Not set'}</div></div>
-            <div class="stat-card"><div class="stat-title">Overall Average</div><div class="stat-value">${academics.resultsReleased !== false ? avgDisplay : 'Pending'}</div></div>
-            <div class="stat-card"><div class="stat-title">Fees Balance</div><div class="stat-value" style="font-size:18px;">${fees}</div></div>
             <div class="stat-card"><div class="stat-title">Registration Status</div><div class="stat-value" style="font-size:16px;">${isRegistered ? 'Registered' : 'Pending (Fees)'}</div></div>
         `;
 
@@ -442,7 +426,6 @@
                 </div>`).join('')
             : '<p style="color:var(--muted);">No announcements.</p>';
 
-        document.getElementById('dashAnn').innerHTML = annHtml;
         document.getElementById('notifCount').textContent = announcements.length;
         document.getElementById('notifList').innerHTML = annHtml;
 
