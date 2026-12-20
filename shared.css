@@ -199,18 +199,12 @@ th { background: var(--bg); color: var(--muted); font-size: 12px; text-transform
   cursor: pointer;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
-  gap: 4px;
   flex-shrink: 0;
+  color: #fff;
+  font-size: 24px;
+  line-height: 1;
 }
 [data-theme="dark"] .menu-btn { background: #334155; border-color: #475569; }
-.menu-btn span {
-  display: block;
-  width: 18px;
-  height: 2px;
-  background: #fff;
-  border-radius: 2px;
-}
 .sidebar-backdrop {
   display: none;
   position: fixed;

@@ -179,21 +179,31 @@ function initMobileSidebar() {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'menu-btn';
-  btn.setAttribute('aria-label', 'Toggle navigation menu');
-  btn.innerHTML = '<span></span><span></span><span></span>';
+  btn.setAttribute('aria-label', 'Open navigation menu');
+  btn.setAttribute('aria-expanded', 'false');
+  if (!sidebar.id) sidebar.id = 'app-sidebar';
+  btn.setAttribute('aria-controls', sidebar.id);
+  btn.textContent = '☰';
   topbar.insertBefore(btn, topbar.firstChild);
 
   const close = () => {
     sidebar.classList.remove('open');
     backdrop.classList.remove('show');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', 'Open navigation menu');
   };
   const toggle = () => {
     const open = sidebar.classList.toggle('open');
     backdrop.classList.toggle('show', open);
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
   };
 
   btn.addEventListener('click', toggle);
   backdrop.addEventListener('click', close);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') close();
+  });
 
   sidebar.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
