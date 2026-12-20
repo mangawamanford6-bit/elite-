@@ -1,4 +1,4 @@
-const CACHE = 'elite-schools-v8';
+const CACHE = 'elite-schools-v9';
 const APP_SHELL = [
   './', './index.html', './admin.html', './teacher.html', './student.html',
   './404.html', './shared.css', './ui.js', './theme.js', './auth-helper.js',

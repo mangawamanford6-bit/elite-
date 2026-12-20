@@ -13,6 +13,12 @@
     <link rel="icon" href="logo.jpeg">
     <link rel="stylesheet" href="shared.css">
     <style>
+        .dashboard-link {
+            width: 100%; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .dashboard-link:hover { border-color: var(--primary); box-shadow: var(--shadow); }
+        .dashboard-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
         .subject-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
         .subject-card { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: var(--bg); }
         .subject-code { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
@@ -75,10 +81,6 @@
                     </div>
                 </div>
                 <div class="grid-stats" id="dashboardStats"></div>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
-                    <button class="primary" onclick="showSection('subjects', document.getElementById('nav-subjects'))">View My Subjects</button>
-                    <button class="primary" onclick="viewPreviousResults()">View My Previous Results</button>
-                </div>
             </section>
 
             <section id="sec-profile" class="page-section">
@@ -425,6 +427,14 @@
         document.getElementById('dashboardStats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Class Level</div><div class="stat-value">${me.class_name || 'Not set'}</div></div>
             <div class="stat-card"><div class="stat-title">Registration Status</div><div class="stat-value" style="font-size:16px;">${isRegistered ? 'Registered' : 'Pending (Fees)'}</div></div>
+            <button type="button" class="stat-card dashboard-link" onclick="showSection('subjects', document.getElementById('nav-subjects'))">
+                <div class="stat-title">My Subjects</div>
+                <div class="stat-value">View Subjects</div>
+            </button>
+            <button type="button" class="stat-card dashboard-link" onclick="viewPreviousResults()">
+                <div class="stat-title">Previous Results</div>
+                <div class="stat-value">View Results</div>
+            </button>
         `;
 
         const annHtml = announcements.length
