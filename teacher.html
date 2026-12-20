@@ -1,8 +1,14 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <title>Elite Schools - Teacher Portal</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#14532d">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Elite Schools">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="logo.jpeg">
     <link rel="icon" href="logo.jpeg">
     <link rel="stylesheet" href="shared.css">
     <style>
@@ -43,6 +49,7 @@
         <button class="nav-item" onclick="showSection('settings', this)">
             <span class="nav-icon">⚙️</span> Settings
         </button>
+        <div class="sidebar-footer">© 2026 Elite Schools.<br>All Rights Reserved.</div>
     </aside>
 
     <div class="main-area">
@@ -50,11 +57,19 @@
             <div class="topbar-title">Teacher Portal</div>
             <div class="topbar-actions">
                 <button class="btn-top" onclick="toggleTheme()">Theme</button>
+                <button class="btn-top" id="pwaInstallBtn" style="display:none;" onclick="installApp()">Install App</button>
+                <button class="btn-top" onclick="toggleNotif()">Announcements <span class="notif-dot" id="notifCount">0</span></button>
                 <button class="btn-top" onclick="logout()">Logout</button>
             </div>
         </div>
 
+        <div class="notif-panel" id="notifPanel">
+            <strong>Announcements</strong>
+            <div id="notifList" style="margin-top:8px;">Loading...</div>
+        </div>
+
         <div class="content-area">
+            <!-- DASHBOARD -->
             <section id="sec-dashboard" class="page-section active">
                 <h2>Dashboard — <span id="teacherName"></span></h2>
                 <div class="grid-stats" id="stats"></div>
@@ -68,26 +83,37 @@
                 </div>
             </section>
 
+            <!-- GRADE ENTRY -->
             <section id="sec-grading" class="page-section">
                 <h2>Grade Entry</h2>
                 <div class="card">
                     <h3>Individual Subject Grading</h3>
-                    <div id="gradePanel"><p style="color:var(--muted);">Select a student from the dashboard or below to enter grades.</p></div>
-                    <select id="studentSelect" onchange="openGrades(this.value)" style="margin-top:10px;width:100%;max-width:320px;"></select>
+                    <select id="studentSelect" onchange="openGrades(this.value)" style="width:100%;max-width:340px;margin-bottom:12px;">
+                        <option value="">-- Select student --</option>
+                    </select>
+                    <div id="gradePanel">
+                        <p style="color:var(--muted);">Select a student above to enter or edit subject grades.</p>
+                    </div>
                 </div>
                 <div class="card">
                     <h3>Bulk CSV Upload</h3>
-                    <p style="font-size:13px;color:var(--muted);">Columns: Reg Number, Mathematics, English, Biology, Chemistry, Physics, History, Geography, Agriculture, Business Studies, Computer Studies, Chichewa, Religious Education. <a href="#" onclick="downloadTemplate(event)">Download Template</a></p>
+                    <p style="font-size:13px;color:var(--muted);">
+                        Columns: Reg Number, Mathematics, English, Biology, Chemistry, Physics, History, Geography, Agriculture, Business Studies, Computer Studies, Chichewa, Religious Education.
+                        <a href="#" onclick="downloadTemplate(event)">Download Template</a>
+                    </p>
                     <input type="file" id="csvFile" accept=".csv" style="width:100%;margin-bottom:10px;">
                     <button class="primary" onclick="uploadCSV()">Upload CSV</button>
                     <p id="uploadStatus" style="font-size:13px;margin-top:8px;"></p>
                 </div>
             </section>
 
+            <!-- ARCHIVE RESULTS -->
             <section id="sec-archive" class="page-section">
                 <h2>Archive Current Results to Past History</h2>
                 <div class="card">
-                    <p style="color:var(--muted);font-size:14px;">This saves each student's current term grades into their Past Academic History record (e.g. Term 1 2026).</p>
+                    <p style="color:var(--muted);font-size:14px;">
+                        This saves each student's current term grades into their Past Academic History record (visible on the student portal).
+                    </p>
                     <div class="form-row" style="margin-top:12px;">
                         <input id="archiveTerm" placeholder="Term label (e.g. Term 1, 2026)" style="flex:1;">
                         <button class="primary" onclick="archiveCurrentTerm()">Archive for All Students</button>
@@ -95,13 +121,15 @@
                 </div>
             </section>
 
+            <!-- ANNOUNCEMENTS -->
             <section id="sec-announcements" class="page-section">
                 <h2>Announcements</h2>
                 <div class="card" id="annList"></div>
             </section>
 
+            <!-- SETTINGS -->
             <section id="sec-settings" class="page-section">
-                <h2>Settings</h2>
+                <h2>Settings &amp; Security</h2>
                 <div class="card" style="max-width:520px;">
                     <h3>Change Password</h3>
                     <div class="form-row"><input type="password" id="oldPass" placeholder="Current Password" style="flex:1;"></div>
@@ -109,8 +137,15 @@
                     <div class="form-row"><input type="password" id="confirmPass" placeholder="Confirm New Password" style="flex:1;"></div>
                     <button class="primary" onclick="changePassword()">Update Password</button>
                 </div>
+                <div class="card" style="max-width:520px;">
+                    <h3>Install Application</h3>
+                    <p style="font-size:13px;color:var(--muted);">Install Elite Schools Portal on Android or iPhone.</p>
+                    <button class="primary" style="margin-top:8px;" onclick="installApp()">Install / Add to Home Screen</button>
+                </div>
             </section>
         </div>
+
+        <div class="copyright-bar">© 2026 Elite Schools. All Rights Reserved.</div>
     </div>
 </div>
 
@@ -120,6 +155,24 @@
     import './theme.js';
 
     requireRole('teacher');
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', e => {
+        e.preventDefault(); deferredPrompt = e;
+        const b = document.getElementById('pwaInstallBtn');
+        if (b) b.style.display = 'inline-block';
+    });
+    window.installApp = async function() {
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+        } else {
+            alert('On iPhone: tap Share → Add to Home Screen.\nOn Android: tap browser menu → Install app / Add to Home screen.');
+        }
+    };
 
     const user = localStorage.getItem('loggedInUser');
     const myId = Number(localStorage.getItem('loggedInId'));
@@ -162,6 +215,11 @@
         if (btn) btn.classList.add('active');
     };
 
+    window.toggleNotif = function() {
+        const p = document.getElementById('notifPanel');
+        p.style.display = p.style.display === 'block' ? 'none' : 'block';
+    };
+
     async function loadAll() {
         const [{ data: sData }, { data: aData }, { data: tData }] = await Promise.all([
             supabase.from('students').select('*'),
@@ -175,7 +233,7 @@
     }
 
     function renderAll() {
-        const graded = students.filter(s => s.subject_grades && Object.keys(s.subject_grades).length > 0).length;
+        const graded = students.filter(s => averageMark(s) !== null).length;
         document.getElementById('stats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
             <div class="stat-card"><div class="stat-title">Graded Students</div><div class="stat-value">${graded}</div></div>
@@ -185,13 +243,17 @@
         document.getElementById('studentSelect').innerHTML = '<option value="">-- Select student --</option>' +
             students.map(s => `<option value="${s.id}">${s.name} (${s.reg_number || '-'})</option>`).join('');
 
-        document.getElementById('annList').innerHTML = announcements.length
+        const annHtml = announcements.length
             ? announcements.map(a => `
                 <div style="border-bottom:1px solid var(--border);padding:10px 0;">
                     <strong>${a.title}</strong> <small style="color:var(--muted);">(${new Date(a.created_at).toLocaleDateString()})</small>
                     <p style="margin:4px 0 0;font-size:14px;">${a.message}</p>
                 </div>`).join('')
             : '<p style="color:var(--muted);">No announcements yet.</p>';
+
+        document.getElementById('annList').innerHTML = annHtml;
+        document.getElementById('notifCount').textContent = announcements.length;
+        document.getElementById('notifList').innerHTML = annHtml;
 
         renderStudents();
     }
@@ -220,8 +282,8 @@
         if (!s) return;
         const sg = s.subject_grades || {};
         document.getElementById('gradePanel').innerHTML = `
-            <div style="margin-top:10px;">
-                <h4 style="margin-bottom:8px;">${s.name} — ${s.class_name || ''} (${s.reg_number || ''})</h4>
+            <div>
+                <h4 style="margin:0 0 8px;">${s.name} — ${s.class_name || ''} (${s.reg_number || ''})</h4>
                 <div class="subject-grid">
                     ${SUBJECTS.map(sub => `
                         <div class="subject-row">
@@ -325,6 +387,9 @@
         const newHash = await hashPassword(newP);
         await supabase.from('teachers').update({ password_hash: newHash }).eq('id', me.id);
         alert('Password updated.');
+        document.getElementById('oldPass').value = '';
+        document.getElementById('newPass').value = '';
+        document.getElementById('confirmPass').value = '';
         loadAll();
     };
 

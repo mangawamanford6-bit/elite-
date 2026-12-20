@@ -1,14 +1,21 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <title>Elite Schools Portal</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#14532d">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Elite Schools">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="logo.jpeg">
     <link rel="icon" href="logo.jpeg">
     <link rel="stylesheet" href="shared.css">
     <style>
         body {
             background: #eef2f6;
             display: flex;
+            flex-direction: column;
             justify-content: center;
             align-items: center;
             min-height: 100vh;
@@ -28,10 +35,7 @@
         .logo { width: 90px; margin-bottom: 10px; border-radius: 8px; }
         .login-box h2 { color: var(--primary); font-size: 19px; letter-spacing: 0.5px; margin: 0 0 4px; }
         .subtitle { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
-        .login-box input, .login-box select {
-            width: 100%;
-            margin-bottom: 10px;
-        }
+        .login-box input, .login-box select { width: 100%; margin-bottom: 10px; }
         .login-box button.primary { width: 100%; padding: 11px; margin-top: 4px; }
         #statusMsg { margin-top: 10px; font-size: 13px; color: #b91c1c; font-weight: 600; min-height: 18px; }
         #changePassBox { display: none; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 14px; text-align: left; }
@@ -43,15 +47,21 @@
             border: 1px solid var(--border); border-radius: 6px;
             padding: 6px 12px; cursor: pointer; font-size: 13px;
         }
+        .login-copyright {
+            margin-top: 18px;
+            font-size: 12px;
+            color: var(--muted);
+        }
     </style>
 </head>
 <body>
     <button class="theme-btn" onclick="toggleTheme()">Toggle Theme</button>
+    <button class="theme-btn" id="pwaInstallBtn" style="right: 110px; display:none;" onclick="installApp()">Install App</button>
 
     <div class="login-box">
         <img src="logo.jpeg" alt="Elite Schools" class="logo">
         <h2>ELITE SCHOOLS</h2>
-        <div class="subtitle">Student, Teacher & Administration Portal</div>
+        <div class="subtitle">Student, Teacher &amp; Administration Portal</div>
 
         <input type="text" id="loginId" placeholder="Reg Number / Username" autocomplete="off">
         <input type="password" id="loginPass" placeholder="Password">
@@ -67,8 +77,10 @@
             <h3>Set Your New Password</h3>
             <input type="password" id="newPass" placeholder="New Password (min 6 characters)">
             <input type="password" id="confirmPass" placeholder="Confirm New Password">
-            <button class="primary" onclick="saveNewPassword()">Save Password & Continue</button>
+            <button class="primary" onclick="saveNewPassword()">Save Password &amp; Continue</button>
         </div>
+
+        <div class="login-copyright">© 2026 Elite Schools. All Rights Reserved.</div>
     </div>
 
     <script type="module">
@@ -76,10 +88,37 @@
         import { hashPassword } from './auth-helper.js';
         import './theme.js';
 
-        let pendingUser = null;
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
 
-        function showMsg(text) {
-            document.getElementById('statusMsg').textContent = text;
+        let deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            const btn = document.getElementById('pwaInstallBtn');
+            if (btn) btn.style.display = 'inline-block';
+        });
+
+        window.installApp = async function() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                await deferredPrompt.userChoice;
+                deferredPrompt = null;
+            } else {
+                alert('On iPhone: tap Share → Add to Home Screen.\nOn Android: tap browser menu → Install app / Add to Home screen.');
+            }
+        };
+
+        let pendingUser = null;
+        function showMsg(text) { document.getElementById('statusMsg').textContent = text; }
+
+        async function getAdminHash() {
+            const { data } = await supabase.from('portal_settings').select('value').eq('key', 'admin_auth').maybeSingle();
+            if (data && data.value && data.value.password_hash) return data.value.password_hash;
+            const local = localStorage.getItem('adminPassHash');
+            if (local) return local;
+            return await hashPassword('1234');
         }
 
         window.login = async function() {
@@ -91,7 +130,9 @@
             if (!id || !pass) { showMsg('Enter your credentials'); return; }
 
             if (role === 'admin') {
-                if (id === 'admin' && pass === '1234') {
+                const savedHash = await getAdminHash();
+                const enteredHash = await hashPassword(pass);
+                if (id.toLowerCase() === 'admin' && enteredHash === savedHash) {
                     localStorage.setItem('loggedInUser', 'Administrator');
                     localStorage.setItem('loggedInRole', 'admin');
                     localStorage.setItem('loggedInReg', 'ADMIN');
@@ -106,14 +147,8 @@
             const { data, error } = await supabase.from(table).select('*');
             if (error) { showMsg('Database error: ' + error.message); return; }
 
-            const found = data.find(u =>
-                (u.reg_number || '').toLowerCase() === id.toLowerCase()
-            );
-
-            if (!found) {
-                showMsg('No account found with that registration number');
-                return;
-            }
+            const found = data.find(u => (u.reg_number || '').toLowerCase() === id.toLowerCase());
+            if (!found) { showMsg('No account found with that registration number'); return; }
 
             if (found.temp_password && pass === found.temp_password) {
                 pendingUser = { ...found, table };
@@ -130,7 +165,6 @@
                     showMsg('Please set a new password before continuing.');
                     return;
                 }
-
                 localStorage.setItem('loggedInUser', found.name);
                 localStorage.setItem('loggedInRole', role);
                 localStorage.setItem('loggedInReg', found.reg_number);
@@ -138,7 +172,6 @@
                 window.location.href = role + '.html';
                 return;
             }
-
             showMsg('Incorrect password');
         };
 
@@ -146,7 +179,6 @@
             if (!pendingUser) return;
             const p1 = document.getElementById('newPass').value.trim();
             const p2 = document.getElementById('confirmPass').value.trim();
-
             if (p1.length < 6) { showMsg('Password must be at least 6 characters'); return; }
             if (p1 !== p2) { showMsg('Passwords do not match'); return; }
 
@@ -156,14 +188,12 @@
                 temp_password: null,
                 must_change_password: false
             }).eq('id', pendingUser.id);
-
             if (error) { showMsg('Error: ' + error.message); return; }
 
             localStorage.setItem('loggedInUser', pendingUser.name);
             localStorage.setItem('loggedInRole', pendingUser.table === 'students' ? 'student' : 'teacher');
             localStorage.setItem('loggedInReg', pendingUser.reg_number);
             localStorage.setItem('loggedInId', pendingUser.id);
-
             window.location.href = (pendingUser.table === 'students' ? 'student.html' : 'teacher.html');
         };
     </script>

@@ -1,8 +1,11 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <title>Elite Schools - Administration</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#14532d">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="manifest.json">
     <link rel="icon" href="logo.jpeg">
     <link rel="stylesheet" href="shared.css">
 </head>
@@ -10,21 +13,14 @@
 <div class="app-shell">
     <aside class="sidebar">
         <div class="sidebar-brand">ELITE SCHOOLS</div>
-        <button class="nav-item active" onclick="showSection('dashboard', this)">
-            <span class="nav-icon">🏠</span> Dashboard
-        </button>
-        <button class="nav-item" onclick="showSection('students', this)">
-            <span class="nav-icon">🎓</span> Students
-        </button>
-        <button class="nav-item" onclick="showSection('teachers', this)">
-            <span class="nav-icon">👩‍🏫</span> Teachers
-        </button>
-        <button class="nav-item" onclick="showSection('finance', this)">
-            <span class="nav-icon">💰</span> Fees & Invoices
-        </button>
-        <button class="nav-item" onclick="showSection('announcements', this)">
-            <span class="nav-icon">📢</span> Announcements
-        </button>
+        <button class="nav-item active" onclick="showSection('dashboard', this)"><span class="nav-icon">🏠</span> Dashboard</button>
+        <button class="nav-item" onclick="showSection('students', this)"><span class="nav-icon">🎓</span> Students</button>
+        <button class="nav-item" onclick="showSection('teachers', this)"><span class="nav-icon">👩‍🏫</span> Teachers</button>
+        <button class="nav-item" onclick="showSection('academics', this)"><span class="nav-icon">📚</span> Academics &amp; Results</button>
+        <button class="nav-item" onclick="showSection('finance', this)"><span class="nav-icon">💰</span> Finance &amp; Invoices</button>
+        <button class="nav-item" onclick="showSection('announcements', this)"><span class="nav-icon">📢</span> Announcements</button>
+        <button class="nav-item" onclick="showSection('settings', this)"><span class="nav-icon">⚙️</span> System Settings</button>
+        <div class="sidebar-footer">© 2026 Elite Schools.<br>All Rights Reserved.</div>
     </aside>
 
     <div class="main-area">
@@ -32,23 +28,30 @@
             <div class="topbar-title">Administration Panel</div>
             <div class="topbar-actions">
                 <button class="btn-top" onclick="toggleTheme()">Theme</button>
+                <button class="btn-top" id="pwaInstallBtn" style="display:none;" onclick="installApp()">Install App</button>
                 <button class="btn-top" onclick="logout()">Logout</button>
             </div>
         </div>
 
         <div class="content-area">
+            <!-- DASHBOARD -->
             <section id="sec-dashboard" class="page-section active">
                 <h2>School Overview</h2>
                 <div class="grid-stats" id="stats"></div>
+                <div class="card">
+                    <h3>Class Distribution</h3>
+                    <div id="classDist" class="grid-stats"></div>
+                </div>
             </section>
 
+            <!-- STUDENTS -->
             <section id="sec-students" class="page-section">
                 <h2>Students Management</h2>
                 <div class="card">
                     <h3>Register New Student</h3>
                     <div class="form-row">
                         <input id="studentName" placeholder="Full Name" style="flex:1;">
-                        <input id="studentReg" placeholder="Reg Number (e.g. ES/2026/001)" style="flex:1;">
+                        <input id="studentReg" placeholder="Reg Number (ES/2026/001)" style="flex:1;">
                         <select id="studentClass">
                             <option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option>
                         </select>
@@ -60,19 +63,20 @@
                     <h3>Enrolled Students</h3>
                     <input id="searchStudent" placeholder="Search by name or Reg Number..." oninput="renderStudents()" style="width:100%;margin-bottom:10px;">
                     <table>
-                        <thead><tr><th>Reg No</th><th>Name</th><th>Class</th><th>Fees Balance</th><th>Account Status</th><th>Actions</th></tr></thead>
+                        <thead><tr><th>Reg No</th><th>Name</th><th>Class</th><th>Fees Balance</th><th>Status</th><th>Actions</th></tr></thead>
                         <tbody id="studentList"></tbody>
                     </table>
                 </div>
             </section>
 
+            <!-- TEACHERS -->
             <section id="sec-teachers" class="page-section">
                 <h2>Teachers Management</h2>
                 <div class="card">
                     <h3>Register New Teacher</h3>
                     <div class="form-row">
                         <input id="teacherName" placeholder="Full Name" style="flex:1;">
-                        <input id="teacherReg" placeholder="Reg Number (e.g. TR/2026/001)" style="flex:1;">
+                        <input id="teacherReg" placeholder="Reg Number (TR/2026/001)" style="flex:1;">
                         <input id="teacherSubject" placeholder="Subject / Department" style="flex:1;">
                         <button class="primary" onclick="addTeacher()">Register Teacher</button>
                     </div>
@@ -80,24 +84,49 @@
                 <div class="card">
                     <h3>Registered Teachers</h3>
                     <table>
-                        <thead><tr><th>Reg No</th><th>Name</th><th>Subject</th><th>Account Status</th><th>Actions</th></tr></thead>
+                        <thead><tr><th>Reg No</th><th>Name</th><th>Subject</th><th>Status</th><th>Actions</th></tr></thead>
                         <tbody id="teacherList"></tbody>
                     </table>
                 </div>
             </section>
 
-            <section id="sec-finance" class="page-section">
-                <h2>Fees & Invoices</h2>
+            <!-- ACADEMICS & RESULTS -->
+            <section id="sec-academics" class="page-section">
+                <h2>Academics &amp; Results Control</h2>
                 <div class="card">
-                    <h3>Record Fee Payment</h3>
-                    <p style="font-size:13px;color:var(--muted);">Select a student to record a payment and update outstanding balance.</p>
+                    <h3>Term &amp; Results Release Status</h3>
+                    <div class="form-row">
+                        <input id="currentTermInput" placeholder="Current Term (e.g. Term 1, 2026)" style="flex:1;">
+                        <select id="resultsReleasedSelect">
+                            <option value="true">Results Released</option>
+                            <option value="false">Results Pending / Hidden</option>
+                        </select>
+                        <button class="primary" onclick="saveAcademicSettings()">Save Settings</button>
+                    </div>
+                    <p style="font-size:13px;color:var(--muted);" id="acadStatus"></p>
+                </div>
+                <div class="card">
+                    <h3>All Students Results Summary</h3>
                     <table>
-                        <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Outstanding Balance</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Average</th><th>Grade</th><th>Status</th></tr></thead>
+                        <tbody id="resultsSummaryBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- FINANCE -->
+            <section id="sec-finance" class="page-section">
+                <h2>Finance, Fees &amp; Invoices</h2>
+                <div class="card">
+                    <h3>Student Fee Accounts</h3>
+                    <table>
+                        <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Outstanding</th><th>Actions</th></tr></thead>
                         <tbody id="financeList"></tbody>
                     </table>
                 </div>
             </section>
 
+            <!-- ANNOUNCEMENTS -->
             <section id="sec-announcements" class="page-section">
                 <h2>Announcements</h2>
                 <div class="card">
@@ -111,18 +140,75 @@
                     <div id="annList"></div>
                 </div>
             </section>
+
+            <!-- SETTINGS -->
+            <section id="sec-settings" class="page-section">
+                <h2>System Settings</h2>
+                <div class="card" style="max-width:520px;">
+                    <h3>Change Administrator Password</h3>
+                    <div class="form-row"><input type="password" id="oldAdminPass" placeholder="Current Admin Password" style="flex:1;"></div>
+                    <div class="form-row"><input type="password" id="newAdminPass" placeholder="New Admin Password (min 6)" style="flex:1;"></div>
+                    <div class="form-row"><input type="password" id="confirmAdminPass" placeholder="Confirm New Password" style="flex:1;"></div>
+                    <button class="primary" onclick="changeAdminPassword()">Update Admin Password</button>
+                </div>
+                <div class="card" style="max-width:520px;">
+                    <h3>Application</h3>
+                    <p style="font-size:13px;color:var(--muted);">Install the Elite Schools Portal on Android or iPhone.</p>
+                    <button class="primary" style="margin-top:8px;" onclick="installApp()">Install / Add to Home Screen</button>
+                </div>
+            </section>
         </div>
+        <div class="copyright-bar">© 2026 Elite Schools. All Rights Reserved.</div>
     </div>
 </div>
 
 <script type="module">
     import { supabase } from './supabase-config.js';
-    import { generateOTP, requireRole } from './auth-helper.js';
+    import { generateOTP, requireRole, hashPassword } from './auth-helper.js';
     import './theme.js';
 
     requireRole('admin');
 
-    let students = [], teachers = [], announcements = [];
+    const SUBJECTS = [
+        'Mathematics', 'English', 'Biology', 'Chemistry', 'Physics',
+        'History', 'Geography', 'Agriculture', 'Business Studies',
+        'Computer Studies', 'Chichewa', 'Religious Education'
+    ];
+
+    let students = [], teachers = [], announcements = [], academics = { term: 'Term 1, 2026', resultsReleased: true };
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', e => {
+        e.preventDefault(); deferredPrompt = e;
+        const b = document.getElementById('pwaInstallBtn'); if (b) b.style.display = 'inline-block';
+    });
+    window.installApp = async function() {
+        if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; }
+        else alert('On iPhone: Share → Add to Home Screen.\nOn Android: Menu → Install app.');
+    };
+
+    function isForm34(s) {
+        const c = (s.class_name || '').toLowerCase();
+        return c.includes('form 3') || c.includes('form 4');
+    }
+    function convertMark(mark, s) {
+        if (mark === undefined || mark === '' || isNaN(mark)) return '-';
+        const m = Number(mark);
+        if (isForm34(s)) {
+            if (m >= 85) return '1'; if (m >= 75) return '2'; if (m >= 65) return '3';
+            if (m >= 55) return '4'; if (m >= 45) return '5'; if (m >= 35) return '6';
+            if (m >= 25) return '7'; if (m >= 15) return '8'; return '9';
+        }
+        if (m >= 80) return 'A'; if (m >= 70) return 'B'; if (m >= 60) return 'C';
+        if (m >= 50) return 'D'; return 'F';
+    }
+    function averageMark(s) {
+        const sg = s.subject_grades || {};
+        const vals = Object.values(sg).filter(v => v !== '' && !isNaN(v)).map(Number);
+        if (vals.length === 0) return null;
+        return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+    }
 
     window.showSection = function(id, btn) {
         document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
@@ -132,25 +218,34 @@
     };
 
     async function loadAll() {
-        const [{ data: sData }, { data: tData }, { data: aData }] = await Promise.all([
+        const [{ data: sData }, { data: tData }, { data: aData }, { data: setData }] = await Promise.all([
             supabase.from('students').select('*'),
             supabase.from('teachers').select('*'),
-            supabase.from('announcements').select('*').order('created_at', { ascending: false })
+            supabase.from('announcements').select('*').order('created_at', { ascending: false }),
+            supabase.from('portal_settings').select('*').eq('key', 'academics').maybeSingle()
         ]);
         students = sData || [];
         teachers = tData || [];
         announcements = aData || [];
+        if (setData && setData.value) academics = setData.value;
         renderAll();
     }
 
     function renderAll() {
         const feesTotal = students.reduce((sum, s) => sum + (Number(s.fees) || 0), 0);
+        const graded = students.filter(s => averageMark(s) !== null).length;
         document.getElementById('stats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
             <div class="stat-card"><div class="stat-title">Total Teachers</div><div class="stat-value">${teachers.length}</div></div>
-            <div class="stat-card"><div class="stat-title">Total Fees Outstanding</div><div class="stat-value" style="font-size:18px;">MWK ${feesTotal.toLocaleString()}</div></div>
-            <div class="stat-card"><div class="stat-title">Announcements</div><div class="stat-value">${announcements.length}</div></div>
+            <div class="stat-card"><div class="stat-title">Graded Students</div><div class="stat-value">${graded}</div></div>
+            <div class="stat-card"><div class="stat-title">Fees Outstanding</div><div class="stat-value" style="font-size:18px;">MWK ${feesTotal.toLocaleString()}</div></div>
         `;
+
+        const classes = ['Form 1', 'Form 2', 'Form 3', 'Form 4'];
+        document.getElementById('classDist').innerHTML = classes.map(c => {
+            const count = students.filter(s => (s.class_name || '').toLowerCase() === c.toLowerCase()).length;
+            return `<div class="stat-card"><div class="stat-title">${c}</div><div class="stat-value">${count}</div></div>`;
+        }).join('');
 
         renderStudents();
 
@@ -168,6 +263,25 @@
                 </tr>`).join('')
             : '<tr><td colspan="5" style="color:var(--muted);">No teachers registered yet.</td></tr>';
 
+        document.getElementById('currentTermInput').value = academics.term || 'Term 1, 2026';
+        document.getElementById('resultsReleasedSelect').value = String(academics.resultsReleased !== false);
+        document.getElementById('acadStatus').textContent = `Current term: ${academics.term || 'Term 1, 2026'} — Results: ${academics.resultsReleased !== false ? 'Released' : 'Hidden / Pending'}`;
+
+        document.getElementById('resultsSummaryBody').innerHTML = students.length
+            ? students.map(s => {
+                const avg = averageMark(s);
+                const pass = avg === null ? null : avg >= 50;
+                return `<tr>
+                    <td>${s.reg_number || '-'}</td>
+                    <td>${s.name}</td>
+                    <td>${s.class_name || '-'}</td>
+                    <td>${avg !== null ? avg + '%' : '-'}</td>
+                    <td>${avg !== null ? convertMark(avg, s) : '-'}</td>
+                    <td>${pass === null ? '-' : (pass ? '<span class="badge badge-pass">PASS</span>' : '<span class="badge badge-fail">FAIL</span>')}</td>
+                </tr>`;
+            }).join('')
+            : '<tr><td colspan="6" style="color:var(--muted);">No students found.</td></tr>';
+
         document.getElementById('financeList').innerHTML = students.length
             ? students.map(s => `
                 <tr>
@@ -175,7 +289,10 @@
                     <td>${s.name}</td>
                     <td>${s.class_name || '-'}</td>
                     <td>${s.fees ? 'MWK ' + Number(s.fees).toLocaleString() : 'Cleared'}</td>
-                    <td><button class="primary" style="padding:5px 10px;font-size:12px;" onclick="recordPayment(${s.id})">Record Payment</button></td>
+                    <td>
+                        <button class="primary" style="padding:5px 10px;font-size:12px;" onclick="recordPayment(${s.id})">Record Payment</button>
+                        <button class="secondary" onclick="setFeeParticulars(${s.id})">Set Particulars</button>
+                    </td>
                 </tr>`).join('')
             : '<tr><td colspan="5" style="color:var(--muted);">No students found.</td></tr>';
 
@@ -203,11 +320,55 @@
                     <td>${s.fees ? 'MWK ' + Number(s.fees).toLocaleString() : '0'}</td>
                     <td>${s.temp_password ? `<span class="badge badge-info">OTP: ${s.temp_password}</span>` : '<span class="badge badge-pass">Password Set</span>'}</td>
                     <td>
+                        <button class="secondary" onclick="editStudent(${s.id})">Edit</button>
                         <button class="secondary" onclick="resetOTP('students', ${s.id})">Reset OTP</button>
                         <button class="danger" onclick="deleteItem('students', ${s.id})">Delete</button>
                     </td>
                 </tr>`).join('')
             : '<tr><td colspan="6" style="color:var(--muted);">No students found.</td></tr>';
+    };
+
+    window.editStudent = async function(id) {
+        const s = students.find(x => x.id === id);
+        if (!s) return;
+        const name = prompt('Full Name:', s.name); if (name === null) return;
+        const reg = prompt('Reg Number:', s.reg_number || ''); if (reg === null) return;
+        const cls = prompt('Class (Form 1 - Form 4):', s.class_name || 'Form 1'); if (cls === null) return;
+        const fees = prompt('Fees Balance (MWK):', s.fees || 0); if (fees === null) return;
+        await supabase.from('students').update({
+            name: name.trim() || s.name,
+            reg_number: reg.trim() || s.reg_number,
+            class_name: cls.trim() || s.class_name,
+            fees: Number(fees) || 0
+        }).eq('id', id);
+        loadAll();
+    };
+
+    window.setFeeParticulars = async function(id) {
+        const s = students.find(x => x.id === id);
+        const raw = prompt(
+            `Fee Particulars for ${s.name}\nFormat: Item=Amount, Item=Amount\nExample: Tuition=70000, Boarding=20000, Exams=10000`,
+            (s.fee_items || []).map(f => `${f.item}=${f.amount}`).join(', ') || 'Tuition=70000, Boarding=20000, Exams=10000'
+        );
+        if (raw === null) return;
+        const items = raw.split(',').map(part => {
+            const [item, amount] = part.split('=');
+            return item && amount ? { item: item.trim(), amount: Number(amount.trim()) || 0 } : null;
+        }).filter(Boolean);
+        await supabase.from('students').update({ fee_items: items }).eq('id', id);
+        alert('Fee particulars updated.');
+        loadAll();
+    };
+
+    window.saveAcademicSettings = async function() {
+        const term = document.getElementById('currentTermInput').value.trim() || 'Term 1, 2026';
+        const resultsReleased = document.getElementById('resultsReleasedSelect').value === 'true';
+        const { error } = await supabase.from('portal_settings').upsert({
+            key: 'academics', value: { term, resultsReleased }
+        });
+        if (error) { alert(error.message); return; }
+        alert('Academic settings saved.');
+        loadAll();
     };
 
     window.addStudent = async function() {
@@ -225,8 +386,7 @@
             registration_status: 'Registered'
         });
         if (error) { alert('Error: ' + error.message); return; }
-
-        alert(`Student registered.\n\nReg Number: ${reg_number}\nTemporary Password: ${otp}`);
+        alert(`Student registered.\nReg: ${reg_number}\nTemporary Password: ${otp}`);
         document.getElementById('studentName').value = '';
         document.getElementById('studentReg').value = '';
         document.getElementById('studentFees').value = '';
@@ -238,14 +398,12 @@
         const reg_number = document.getElementById('teacherReg').value.trim();
         const subject = document.getElementById('teacherSubject').value.trim();
         if (!name || !reg_number) { alert('Enter name and Reg Number'); return; }
-
         const otp = generateOTP();
         const { error } = await supabase.from('teachers').insert({
             name, reg_number, subject, temp_password: otp, must_change_password: true
         });
         if (error) { alert('Error: ' + error.message); return; }
-
-        alert(`Teacher registered.\n\nReg Number: ${reg_number}\nTemporary Password: ${otp}`);
+        alert(`Teacher registered.\nReg: ${reg_number}\nTemporary Password: ${otp}`);
         document.getElementById('teacherName').value = '';
         document.getElementById('teacherReg').value = '';
         document.getElementById('teacherSubject').value = '';
@@ -255,19 +413,13 @@
     window.recordPayment = async function(id) {
         const s = students.find(x => x.id === id);
         const current = Number(s.fees) || 0;
-        const amt = prompt(`Record payment for ${s.name}\nOutstanding: MWK ${current.toLocaleString()}\n\nEnter amount paid:`);
+        const amt = prompt(`Payment for ${s.name}\nBalance: MWK ${current.toLocaleString()}\nAmount paid:`);
         if (amt === null || amt.trim() === '' || isNaN(amt)) return;
         const paid = Number(amt);
         if (paid <= 0) return;
-
         const payments = Array.isArray(s.payments) ? s.payments : [];
         payments.push({ amount: paid, date: new Date().toLocaleDateString() });
-
-        await supabase.from('students').update({
-            fees: Math.max(0, current - paid),
-            payments
-        }).eq('id', id);
-        alert('Payment recorded.');
+        await supabase.from('students').update({ fees: Math.max(0, current - paid), payments }).eq('id', id);
         loadAll();
     };
 
@@ -288,8 +440,7 @@
         const title = document.getElementById('annTitle').value.trim();
         const message = document.getElementById('annMessage').value.trim();
         if (!title || !message) { alert('Enter title and message'); return; }
-        const { error } = await supabase.from('announcements').insert({ title, message });
-        if (error) { alert('Error: ' + error.message); return; }
+        await supabase.from('announcements').insert({ title, message });
         document.getElementById('annTitle').value = '';
         document.getElementById('annMessage').value = '';
         loadAll();
@@ -298,6 +449,27 @@
     window.deleteAnn = async function(id) {
         await supabase.from('announcements').delete().eq('id', id);
         loadAll();
+    };
+
+    window.changeAdminPassword = async function() {
+        const oldP = document.getElementById('oldAdminPass').value.trim();
+        const newP = document.getElementById('newAdminPass').value.trim();
+        const conf = document.getElementById('confirmAdminPass').value.trim();
+        if (newP.length < 6) { alert('New password must be at least 6 characters'); return; }
+        if (newP !== conf) { alert('Passwords do not match'); return; }
+
+        const { data } = await supabase.from('portal_settings').select('value').eq('key', 'admin_auth').maybeSingle();
+        const currentHash = (data && data.value && data.value.password_hash) || localStorage.getItem('adminPassHash') || await hashPassword('1234');
+        const oldHash = await hashPassword(oldP);
+        if (oldHash !== currentHash) { alert('Current admin password is incorrect'); return; }
+
+        const newHash = await hashPassword(newP);
+        await supabase.from('portal_settings').upsert({ key: 'admin_auth', value: { password_hash: newHash } });
+        localStorage.setItem('adminPassHash', newHash);
+        alert('Administrator password updated.');
+        document.getElementById('oldAdminPass').value = '';
+        document.getElementById('newAdminPass').value = '';
+        document.getElementById('confirmAdminPass').value = '';
     };
 
     window.logout = function() {
