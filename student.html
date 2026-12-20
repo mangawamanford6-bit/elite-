@@ -39,12 +39,30 @@
             color: var(--muted);
             font-weight: 500;
         }
+        .remark-box {
+            margin-top: 14px;
+            padding: 14px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+        .remark-box h4 {
+            margin: 0 0 6px;
+            font-size: 14px;
+            color: var(--primary);
+        }
+        .remark-box p {
+            margin: 0;
+            font-size: 14px;
+            line-height: 1.5;
+        }
         .print-header { display: none; }
         @media print {
             .sidebar, .topbar, .notif-panel, .no-print, .copyright-bar, .modal-overlay { display: none !important; }
             body { background: #fff !important; color: #000 !important; }
             .content-area { padding: 0 !important; max-width: 100% !important; }
             .card { border: none !important; box-shadow: none !important; padding: 0 !important; }
+            .remark-box { border: 1px solid #ccc !important; background: #fff !important; }
             .print-header { display: block; text-align: center; margin-bottom: 16px; border-bottom: 2px solid #14532d; padding-bottom: 10px; }
         }
     </style>
@@ -98,7 +116,7 @@
         </div>
 
         <div class="content-area">
-            <!-- DASHBOARD (with Profile Photo Upload) -->
+            <!-- DASHBOARD -->
             <section id="sec-dashboard" class="page-section active">
                 <div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
                     <div>
@@ -167,7 +185,7 @@
                 </div>
             </section>
 
-            <!-- REGISTRATION (only active when fees cleared) -->
+            <!-- REGISTRATION -->
             <section id="sec-registration" class="page-section">
                 <div class="print-header">
                     <h1>ELITE SCHOOLS</h1>
@@ -219,7 +237,7 @@
                 </div>
             </section>
 
-            <!-- RESULTS -->
+            <!-- RESULTS (with Teacher Remark + Head Teacher Remark) -->
             <section id="sec-results" class="page-section">
                 <div id="resultsPrintArea">
                     <div class="print-header">
@@ -243,6 +261,16 @@
                                 <strong>Class Position:</strong> <span id="resRank">-</span> &nbsp;|&nbsp;
                                 <strong>Status:</strong> <span id="resPassFail">-</span>
                             </p>
+
+                            <div class="remark-box">
+                                <h4>Teacher's Remark</h4>
+                                <p id="resTeacherRemark">No teacher remark yet.</p>
+                            </div>
+
+                            <div class="remark-box">
+                                <h4>Head Teacher's Remark</h4>
+                                <p id="resHeadRemark">No head teacher remark yet.</p>
+                            </div>
                         </div>
                     </div>
 
@@ -576,7 +604,7 @@
         document.getElementById('profAddress').value = info.address || '';
         document.getElementById('profBio').value = info.bio || '';
 
-        // Registration section
+        // Registration
         document.getElementById('regTerm').textContent = academics.term || 'Term 1, 2026';
         document.getElementById('regClass').textContent = me.class_name || '-';
         document.getElementById('regStatus').innerHTML = regBadge;
@@ -639,6 +667,16 @@
             document.getElementById('resPassFail').innerHTML = pass === null
                 ? 'Not graded'
                 : (pass ? '<span class="badge badge-pass">PASS</span>' : '<span class="badge badge-fail">FAIL</span>');
+
+            document.getElementById('resTeacherRemark').textContent =
+                me.teacher_remark && me.teacher_remark.trim()
+                    ? me.teacher_remark
+                    : 'No teacher remark provided.';
+
+            document.getElementById('resHeadRemark').textContent =
+                me.headteacher_remark && me.headteacher_remark.trim()
+                    ? me.headteacher_remark
+                    : 'No head teacher remark provided.';
         }
 
         const past = Array.isArray(me.past_results) ? me.past_results : [];

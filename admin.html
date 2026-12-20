@@ -19,7 +19,7 @@
         <button class="nav-item active" onclick="showSection('dashboard', this)"><span class="nav-icon">🏠</span> Dashboard</button>
         <button class="nav-item" onclick="showSection('students', this)"><span class="nav-icon">🎓</span> Students</button>
         <button class="nav-item" onclick="showSection('teachers', this)"><span class="nav-icon">👩‍🏫</span> Teachers</button>
-        <button class="nav-item" onclick="showSection('academics', this)"><span class="nav-icon">📚</span> Academics &amp; Results</button>
+        <button class="nav-item" onclick="showSection('academics', this)"><span class="nav-icon">📚</span> Exams &amp; Release</button>
         <button class="nav-item" onclick="showSection('finance', this)"><span class="nav-icon">💰</span> Finance &amp; Invoices</button>
         <button class="nav-item" onclick="showSection('announcements', this)"><span class="nav-icon">📢</span> Announcements</button>
         <button class="nav-item" onclick="showSection('settings', this)"><span class="nav-icon">⚙️</span> System Settings</button>
@@ -62,7 +62,7 @@
                         <button class="primary" onclick="addStudent()">Register Student</button>
                     </div>
                     <p style="font-size:12px;color:var(--muted);margin:4px 0 0;">
-                        Note: Student registration becomes active only after the fees balance is cleared (MWK 0).
+                        Student registration becomes active only after fees balance is cleared (MWK 0).
                     </p>
                 </div>
                 <div class="card">
@@ -96,25 +96,47 @@
                 </div>
             </section>
 
-            <!-- ACADEMICS & RESULTS -->
+            <!-- EXAMS & RELEASE -->
             <section id="sec-academics" class="page-section">
-                <h2>Academics &amp; Results Control</h2>
+                <h2>Exams, Results Release &amp; Head Teacher Remarks</h2>
+
                 <div class="card">
-                    <h3>Term &amp; Results Release Status</h3>
+                    <h3>Exam Release Control</h3>
                     <div class="form-row">
                         <input id="currentTermInput" placeholder="Current Term (e.g. Term 1, 2026)" style="flex:1;">
                         <select id="resultsReleasedSelect">
-                            <option value="true">Results Released</option>
-                            <option value="false">Results Pending / Hidden</option>
+                            <option value="true">Released to Students</option>
+                            <option value="false">Hidden / Pending Release</option>
                         </select>
-                        <button class="primary" onclick="saveAcademicSettings()">Save Settings</button>
+                        <button class="primary" onclick="saveAcademicSettings()">Save &amp; Release</button>
                     </div>
                     <p style="font-size:13px;color:var(--muted);" id="acadStatus"></p>
+                    <p style="font-size:12px;color:var(--muted);margin-top:6px;">
+                        Teachers can upload grades, but students will only see them when set to <strong>Released to Students</strong>.
+                    </p>
                 </div>
+
                 <div class="card">
-                    <h3>All Students Results Summary</h3>
+                    <h3>Head Teacher Remarks &amp; Results Summary</h3>
+                    <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+                        Click <strong>Auto-Generate All Remarks</strong> to create Head Teacher messages based on Pass/Fail for each student, or edit individually below.
+                    </p>
+                    <div class="form-row">
+                        <button class="primary" onclick="autoGenerateAllRemarks()">Auto-Generate All Head Teacher Remarks</button>
+                    </div>
                     <table>
-                        <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Average</th><th>Grade</th><th>Status</th></tr></thead>
+                        <thead>
+                            <tr>
+                                <th>Reg No</th>
+                                <th>Student</th>
+                                <th>Class</th>
+                                <th>Average</th>
+                                <th>Status</th>
+                                <th>Teacher Remark</th>
+                                <th>Head Teacher Remark</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
                         <tbody id="resultsSummaryBody"></tbody>
                     </table>
                 </div>
@@ -259,6 +281,14 @@
         return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
     }
 
+    function defaultHeadTeacherRemark(avg) {
+        if (avg === null) return '';
+        if (avg >= 50) {
+            return 'The Head Teacher wishes to congratulate you for doing well in your examination. Keep up the excellent work!';
+        }
+        return 'The Head Teacher encourages you to work harder and put in more effort in your studies next term.';
+    }
+
     function regStatusBadge(s) {
         const fees = Number(s.fees) || 0;
         return fees <= 0
@@ -303,7 +333,7 @@
         document.getElementById('stats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
             <div class="stat-card"><div class="stat-title">Registered (Fees Cleared)</div><div class="stat-value">${registeredCount}</div></div>
-            <div class="stat-card"><div class="stat-title">Total Teachers</div><div class="stat-value">${teachers.length}</div></div>
+            <div class="stat-card"><div class="stat-title">Graded Students</div><div class="stat-value">${graded}</div></div>
             <div class="stat-card"><div class="stat-title">Fees Outstanding</div><div class="stat-value" style="font-size:18px;">MWK ${feesTotal.toLocaleString()}</div></div>
         `;
 
@@ -332,22 +362,9 @@
 
         document.getElementById('currentTermInput').value = academics.term || 'Term 1, 2026';
         document.getElementById('resultsReleasedSelect').value = String(academics.resultsReleased !== false);
-        document.getElementById('acadStatus').textContent = `Current term: ${academics.term || 'Term 1, 2026'} — Results: ${academics.resultsReleased !== false ? 'Released' : 'Hidden / Pending'}`;
+        document.getElementById('acadStatus').textContent = `Current term: ${academics.term || 'Term 1, 2026'} — Results: ${academics.resultsReleased !== false ? 'Released to Students' : 'Hidden / Pending Release'}`;
 
-        document.getElementById('resultsSummaryBody').innerHTML = students.length
-            ? students.map(s => {
-                const avg = averageMark(s);
-                const pass = avg === null ? null : avg >= 50;
-                return `<tr>
-                    <td>${s.reg_number || '-'}</td>
-                    <td>${s.name}</td>
-                    <td>${s.class_name || '-'}</td>
-                    <td>${avg !== null ? avg + '%' : '-'}</td>
-                    <td>${avg !== null ? convertMark(avg, s) : '-'}</td>
-                    <td>${pass === null ? '-' : (pass ? '<span class="badge badge-pass">PASS</span>' : '<span class="badge badge-fail">FAIL</span>')}</td>
-                </tr>`;
-            }).join('')
-            : '<tr><td colspan="6" style="color:var(--muted);">No students found.</td></tr>';
+        renderResultsSummary();
 
         document.getElementById('financeList').innerHTML = students.length
             ? students.map(s => `
@@ -374,6 +391,91 @@
                 </div>`).join('')
             : '<p style="color:var(--muted);">No announcements yet.</p>';
     }
+
+    function renderResultsSummary() {
+        document.getElementById('resultsSummaryBody').innerHTML = students.length
+            ? students.map(s => {
+                const avg = averageMark(s);
+                const pass = avg === null ? null : avg >= 50;
+                return `<tr>
+                    <td>${s.reg_number || '-'}</td>
+                    <td>${s.name}</td>
+                    <td>${s.class_name || '-'}</td>
+                    <td>${avg !== null ? avg + '%' : '-'}</td>
+                    <td>${pass === null ? '-' : (pass ? '<span class="badge badge-pass">PASS</span>' : '<span class="badge badge-fail">FAIL</span>')}</td>
+                    <td style="max-width:180px;font-size:12px;">${s.teacher_remark || '<span style="color:var(--muted);">None</span>'}</td>
+                    <td style="min-width:220px;">
+                        <textarea id="ht-remark-${s.id}" rows="2" style="width:100%;font-size:12px;" placeholder="Head Teacher remark...">${s.headteacher_remark || ''}</textarea>
+                    </td>
+                    <td>
+                        <button class="primary" style="padding:5px 8px;font-size:11px;" onclick="saveHeadRemark(${s.id})">Save</button>
+                        <button class="secondary" style="padding:5px 8px;font-size:11px;margin-top:4px;" onclick="autoRemarkOne(${s.id})">Auto</button>
+                    </td>
+                </tr>`;
+            }).join('')
+            : '<tr><td colspan="8" style="color:var(--muted);">No students found.</td></tr>';
+    }
+
+    window.saveHeadRemark = async function(id) {
+        const s = students.find(x => x.id === id);
+        const el = document.getElementById('ht-remark-' + id);
+        if (!s || !el) return;
+        const val = el.value.trim();
+        await supabase.from('students').update({ headteacher_remark: val }).eq('id', id);
+        s.headteacher_remark = val;
+        alert('Head Teacher remark saved for ' + s.name);
+    };
+
+    window.autoRemarkOne = async function(id) {
+        const s = students.find(x => x.id === id);
+        if (!s) return;
+        const avg = averageMark(s);
+        const remark = defaultHeadTeacherRemark(avg);
+        const el = document.getElementById('ht-remark-' + id);
+        if (el) el.value = remark;
+        await supabase.from('students').update({ headteacher_remark: remark }).eq('id', id);
+        s.headteacher_remark = remark;
+    };
+
+    window.autoGenerateAllRemarks = async function() {
+        if (!confirm('Auto-generate Head Teacher remarks for all graded students based on Pass/Fail?')) return;
+        let count = 0;
+        for (const s of students) {
+            const avg = averageMark(s);
+            if (avg === null) continue;
+            const remark = defaultHeadTeacherRemark(avg);
+            await supabase.from('students').update({ headteacher_remark: remark }).eq('id', s.id);
+            s.headteacher_remark = remark;
+            count++;
+        }
+        alert(`Generated Head Teacher remarks for ${count} student(s).`);
+        renderResultsSummary();
+    };
+
+    window.saveAcademicSettings = async function() {
+        const term = document.getElementById('currentTermInput').value.trim() || 'Term 1, 2026';
+        const resultsReleased = document.getElementById('resultsReleasedSelect').value === 'true';
+
+        // If releasing results, ensure graded students have a Head Teacher remark
+        if (resultsReleased) {
+            for (const s of students) {
+                const avg = averageMark(s);
+                if (avg === null) continue;
+                if (!s.headteacher_remark || !s.headteacher_remark.trim()) {
+                    const remark = defaultHeadTeacherRemark(avg);
+                    await supabase.from('students').update({ headteacher_remark: remark }).eq('id', s.id);
+                    s.headteacher_remark = remark;
+                }
+            }
+        }
+
+        const { error } = await supabase.from('portal_settings').upsert({
+            key: 'academics', value: { term, resultsReleased }
+        });
+        if (error) { alert(error.message); return; }
+        alert(resultsReleased ? 'Results released to students!' : 'Results hidden / pending release.');
+        loadAll();
+    };
 
     window.renderStudents = function() {
         const q = (document.getElementById('searchStudent')?.value || '').toLowerCase();
@@ -452,17 +554,6 @@
         loadAll();
     };
 
-    window.saveAcademicSettings = async function() {
-        const term = document.getElementById('currentTermInput').value.trim() || 'Term 1, 2026';
-        const resultsReleased = document.getElementById('resultsReleasedSelect').value === 'true';
-        const { error } = await supabase.from('portal_settings').upsert({
-            key: 'academics', value: { term, resultsReleased }
-        });
-        if (error) { alert(error.message); return; }
-        alert('Academic settings saved.');
-        loadAll();
-    };
-
     window.addStudent = async function() {
         const name = document.getElementById('studentName').value.trim();
         const reg_number = document.getElementById('studentReg').value.trim();
@@ -475,6 +566,7 @@
             name, reg_number, class_name, fees,
             temp_password: otp, must_change_password: true,
             subject_grades: {}, payments: [], past_results: [], fee_items: [],
+            teacher_remark: '', headteacher_remark: '',
             registration_status: fees <= 0 ? 'Registered' : 'Pending'
         });
         if (error) { alert('Error: ' + error.message); return; }

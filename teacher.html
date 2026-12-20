@@ -76,7 +76,7 @@
         </div>
 
         <div class="content-area">
-            <!-- DASHBOARD (with Profile Photo Upload) -->
+            <!-- DASHBOARD -->
             <section id="sec-dashboard" class="page-section active">
                 <div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
                     <div>
@@ -148,12 +148,12 @@
             <section id="sec-grading" class="page-section">
                 <h2>Grade Entry</h2>
                 <div class="card">
-                    <h3>Individual Subject Grading</h3>
+                    <h3>Individual Subject Grading &amp; Remark</h3>
                     <select id="studentSelect" onchange="openGrades(this.value)" style="width:100%;max-width:340px;margin-bottom:12px;">
                         <option value="">-- Select student --</option>
                     </select>
                     <div id="gradePanel">
-                        <p style="color:var(--muted);">Select a student above to enter or edit subject grades.</p>
+                        <p style="color:var(--muted);">Select a student above to enter or edit subject grades and teacher remark.</p>
                     </div>
                 </div>
                 <div class="card">
@@ -489,7 +489,11 @@
                                 value="${sg[sub] !== undefined ? sg[sub] : ''}" placeholder="0-100">
                         </div>`).join('')}
                 </div>
-                <button class="primary" style="margin-top:12px;" onclick="saveGrades(${s.id})">Save Grades</button>
+                <div style="margin-top:14px;">
+                    <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Teacher's Remark for ${s.name}:</label>
+                    <textarea id="teacherRemarkInput" rows="2" style="width:100%;" placeholder="e.g. Good progress this term. Keep working hard!">${s.teacher_remark || ''}</textarea>
+                </div>
+                <button class="primary" style="margin-top:12px;" onclick="saveGrades(${s.id})">Save Grades &amp; Remark</button>
             </div>
         `;
     };
@@ -502,8 +506,14 @@
             const val = el ? el.value.trim() : '';
             if (val !== '') sg[sub] = Number(val);
         });
-        await supabase.from('students').update({ subject_grades: sg }).eq('id', id);
-        alert('Grades saved for ' + s.name);
+        const remarkEl = document.getElementById('teacherRemarkInput');
+        const teacher_remark = remarkEl ? remarkEl.value.trim() : (s.teacher_remark || '');
+
+        await supabase.from('students').update({
+            subject_grades: sg,
+            teacher_remark
+        }).eq('id', id);
+        alert('Grades and teacher remark saved for ' + s.name);
         loadAll();
     };
 
