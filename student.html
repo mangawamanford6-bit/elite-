@@ -43,9 +43,9 @@
         <button class="nav-item active" onclick="showSection('dashboard', this)"><span class="nav-icon">🏠</span> Dashboard</button>
         <button class="nav-item" onclick="showSection('profile', this)"><span class="nav-icon">👤</span> Profile</button>
         <button class="nav-item" onclick="showSection('registration', this)"><span class="nav-icon">📄</span> Registration</button>
-        <button class="nav-item" onclick="showSection('subjects', this)"><span class="nav-icon">📖</span> My Subjects</button>
+        <button class="nav-item" id="nav-subjects" onclick="showSection('subjects', this)"><span class="nav-icon">📖</span> My Subjects</button>
         <button class="nav-item" onclick="showSection('invoices', this)"><span class="nav-icon">🧾</span> My Invoices</button>
-        <button class="nav-item" onclick="showSection('results', this)"><span class="nav-icon">🕒</span> My Released Results</button>
+        <button class="nav-item" id="nav-results" onclick="showSection('results', this)"><span class="nav-icon">🕒</span> My Released Results</button>
         <button class="nav-item" onclick="showSection('settings', this)"><span class="nav-icon">⚙️</span> Settings</button>
         <button class="nav-item" onclick="toggleNotif()"><span class="nav-icon">📢</span> View Announcements <span class="notif-dot" id="notifCount">0</span></button>
         <button class="nav-item" onclick="installApp()"><span class="nav-icon">📲</span> Install App</button>
@@ -75,6 +75,10 @@
                     </div>
                 </div>
                 <div class="grid-stats" id="dashboardStats"></div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+                    <button class="primary" onclick="showSection('subjects', document.getElementById('nav-subjects'))">View My Subjects</button>
+                    <button class="primary" onclick="viewPreviousResults()">View My Previous Results</button>
+                </div>
             </section>
 
             <section id="sec-profile" class="page-section">
@@ -203,7 +207,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="card">
+                    <div class="card" id="pastResultsCard">
                         <h3>Past Academic History</h3>
                         <table>
                             <thead>
@@ -297,6 +301,11 @@
         document.getElementById('sec-' + id).classList.add('active');
         document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
+    };
+
+    window.viewPreviousResults = function() {
+        window.showSection('results', document.getElementById('nav-results'));
+        document.getElementById('pastResultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
     window.toggleNotif = function() {
