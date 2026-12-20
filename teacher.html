@@ -35,6 +35,8 @@
         <button class="nav-item" onclick="showSection('archive', this)"><span class="nav-icon">🗄️</span> Archive Results</button>
         <button class="nav-item" onclick="showSection('announcements', this)"><span class="nav-icon">📢</span> Announcements</button>
         <button class="nav-item" onclick="showSection('settings', this)"><span class="nav-icon">⚙️</span> Settings</button>
+        <button class="nav-item" onclick="toggleNotif()"><span class="nav-icon">📢</span> View Announcements <span class="notif-dot" id="notifCount">0</span></button>
+        <button class="nav-item" onclick="installApp()"><span class="nav-icon">📲</span> Install App</button>
         <div class="sidebar-footer">© 2026 Elite Schools.<br>All Rights Reserved.</div>
     </aside>
 
@@ -43,8 +45,6 @@
             <div class="topbar-title">Teacher Portal</div>
             <div class="topbar-actions">
                 <button class="btn-top" onclick="toggleTheme()">Theme</button>
-                <button class="btn-top" onclick="installApp()">Install App</button>
-                <button class="btn-top" onclick="toggleNotif()">Announcements <span class="notif-dot" id="notifCount">0</span></button>
                 <button class="btn-top" onclick="logout()">Logout</button>
             </div>
         </div>
