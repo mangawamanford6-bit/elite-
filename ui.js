@@ -1,4 +1,4 @@
-// ui.js — toasts, in-page dialogs, offline banner, install flow
+// ui.js — toasts, in-page dialogs, offline banner, install flow, mobile sidebar
 
 let toastContainer = null;
 export function toast(message, type = 'info', duration = 3500) {
@@ -161,9 +161,49 @@ export async function installApp() {
     return;
   }
   ensureInstallModal();
-  const m = document.getElementById('installModal');
-  m.classList.add('open');
-  const nb = m.querySelector('#installNativeBtn');
-  if (nb) nb.style.display = 'none';
+  document.getElementById('installModal').classList.add('open');
 }
 window.installApp = installApp;
+
+// Mobile hamburger + left slide-out sidebar
+function initMobileSidebar() {
+  const sidebar = document.querySelector('.sidebar');
+  const topbar = document.querySelector('.topbar');
+  if (!sidebar || !topbar) return;
+  if (document.querySelector('.menu-btn')) return;
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'sidebar-backdrop';
+  document.body.appendChild(backdrop);
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'menu-btn';
+  btn.setAttribute('aria-label', 'Toggle navigation menu');
+  btn.innerHTML = '<span></span><span></span><span></span>';
+  topbar.insertBefore(btn, topbar.firstChild);
+
+  const close = () => {
+    sidebar.classList.remove('open');
+    backdrop.classList.remove('show');
+  };
+  const toggle = () => {
+    const open = sidebar.classList.toggle('open');
+    backdrop.classList.toggle('show', open);
+  };
+
+  btn.addEventListener('click', toggle);
+  backdrop.addEventListener('click', close);
+
+  sidebar.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => {
+      if (window.innerWidth <= 800) close();
+    });
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initMobileSidebar);
+} else {
+  initMobileSidebar();
+}
