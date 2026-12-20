@@ -4,28 +4,19 @@
     <title>Elite Schools - Teacher Portal</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#14532d">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Elite Schools">
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="logo.jpeg">
+    <link rel="icon" href="logo.jpeg">
     <link rel="stylesheet" href="shared.css">
     <style>
-        .subject-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 10px;
-            margin-top: 12px;
-        }
+        .subject-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 12px; }
         .subject-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: var(--bg);
-            padding: 8px 12px;
-            border-radius: 6px;
-            border: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+            background: var(--bg); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border);
         }
         .subject-row input { width: 75px; text-align: center; }
     </style>
@@ -34,28 +25,16 @@
 <div class="app-shell">
     <aside class="sidebar">
         <div class="sidebar-brand">
-            <img id="sidebarAvatarImg" class="avatar-small" src="icon-192.png" alt="Profile" style="display:none;">
+            <img id="sidebarAvatarImg" class="avatar-small" src="logo.jpeg" alt="Profile" style="display:none;">
             <div id="sidebarAvatarInitial" class="avatar-initial">T</div>
             <span>ELITE SCHOOLS</span>
         </div>
-        <button class="nav-item active" onclick="showSection('dashboard', this)">
-            <span class="nav-icon">🏠</span> Dashboard
-        </button>
-        <button class="nav-item" onclick="showSection('profile', this)">
-            <span class="nav-icon">👤</span> Profile
-        </button>
-        <button class="nav-item" onclick="showSection('grading', this)">
-            <span class="nav-icon">📝</span> Grade Entry
-        </button>
-        <button class="nav-item" onclick="showSection('archive', this)">
-            <span class="nav-icon">🗄️</span> Archive Results
-        </button>
-        <button class="nav-item" onclick="showSection('announcements', this)">
-            <span class="nav-icon">📢</span> Announcements
-        </button>
-        <button class="nav-item" onclick="showSection('settings', this)">
-            <span class="nav-icon">⚙️</span> Settings
-        </button>
+        <button class="nav-item active" onclick="showSection('dashboard', this)"><span class="nav-icon">🏠</span> Dashboard</button>
+        <button class="nav-item" onclick="showSection('profile', this)"><span class="nav-icon">👤</span> Profile</button>
+        <button class="nav-item" onclick="showSection('grading', this)"><span class="nav-icon">📝</span> Grade Entry</button>
+        <button class="nav-item" onclick="showSection('archive', this)"><span class="nav-icon">🗄️</span> Archive Results</button>
+        <button class="nav-item" onclick="showSection('announcements', this)"><span class="nav-icon">📢</span> Announcements</button>
+        <button class="nav-item" onclick="showSection('settings', this)"><span class="nav-icon">⚙️</span> Settings</button>
         <div class="sidebar-footer">© 2026 Elite Schools.<br>All Rights Reserved.</div>
     </aside>
 
@@ -64,7 +43,7 @@
             <div class="topbar-title">Teacher Portal</div>
             <div class="topbar-actions">
                 <button class="btn-top" onclick="toggleTheme()">Theme</button>
-                <button class="btn-top" id="pwaInstallBtn" onclick="installApp()">Install App</button>
+                <button class="btn-top" onclick="installApp()">Install App</button>
                 <button class="btn-top" onclick="toggleNotif()">Announcements <span class="notif-dot" id="notifCount">0</span></button>
                 <button class="btn-top" onclick="logout()">Logout</button>
             </div>
@@ -76,7 +55,6 @@
         </div>
 
         <div class="content-area">
-            <!-- DASHBOARD -->
             <section id="sec-dashboard" class="page-section active">
                 <div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
                     <div>
@@ -91,7 +69,6 @@
                         <span id="avatarStatus" style="font-size:12px;color:var(--muted);margin-left:8px;"></span>
                     </div>
                 </div>
-
                 <div class="grid-stats" id="stats"></div>
                 <div class="card">
                     <h3>Class List Overview</h3>
@@ -103,7 +80,6 @@
                 </div>
             </section>
 
-            <!-- PROFILE -->
             <section id="sec-profile" class="page-section">
                 <h2>Profile</h2>
                 <div class="card">
@@ -119,14 +95,12 @@
                             <button class="primary" onclick="document.getElementById('avatarInput').click()">Upload Photo</button>
                         </div>
                     </div>
-
                     <table>
                         <tr><td style="width:220px;color:var(--muted);">Full Name</td><td id="profName">-</td></tr>
                         <tr><td style="color:var(--muted);">Registration Number</td><td id="profReg">-</td></tr>
                         <tr><td style="color:var(--muted);">Subject / Department</td><td id="profSubject">-</td></tr>
                         <tr><td style="color:var(--muted);">Role</td><td>Teaching Staff</td></tr>
                     </table>
-
                     <h3 style="margin-top:20px;">Update Personal Information</h3>
                     <div class="form-row">
                         <input id="profPhone" placeholder="Phone Number" style="flex:1;">
@@ -144,7 +118,6 @@
                 </div>
             </section>
 
-            <!-- GRADE ENTRY -->
             <section id="sec-grading" class="page-section">
                 <h2>Grade Entry</h2>
                 <div class="card">
@@ -168,13 +141,10 @@
                 </div>
             </section>
 
-            <!-- ARCHIVE -->
             <section id="sec-archive" class="page-section">
                 <h2>Archive Current Results to Past History</h2>
                 <div class="card">
-                    <p style="color:var(--muted);font-size:14px;">
-                        Saves each student's current term grades into their Past Academic History record.
-                    </p>
+                    <p style="color:var(--muted);font-size:14px;">Saves each student's current term grades into their Past Academic History record.</p>
                     <div class="form-row" style="margin-top:12px;">
                         <input id="archiveTerm" placeholder="Term label (e.g. Term 1, 2026)" style="flex:1;">
                         <button class="primary" onclick="archiveCurrentTerm()">Archive for All Students</button>
@@ -182,13 +152,11 @@
                 </div>
             </section>
 
-            <!-- ANNOUNCEMENTS -->
             <section id="sec-announcements" class="page-section">
                 <h2>Announcements</h2>
                 <div class="card" id="annList"></div>
             </section>
 
-            <!-- SETTINGS -->
             <section id="sec-settings" class="page-section">
                 <h2>Settings &amp; Security</h2>
                 <div class="card" style="max-width:520px;">
@@ -210,70 +178,15 @@
     </div>
 </div>
 
-<!-- Install Modal -->
-<div class="modal-overlay" id="installModal">
-    <div class="modal-box">
-        <h3>Install Elite Schools Portal</h3>
-        <p><strong>On Android (Chrome):</strong></p>
-        <ol>
-            <li>Tap the browser menu (three dots).</li>
-            <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-            <li>Confirm <strong>Install</strong>.</li>
-        </ol>
-        <p><strong>On iPhone / iPad (Safari):</strong></p>
-        <ol>
-            <li>Tap the <strong>Share</strong> button at the bottom.</li>
-            <li>Scroll and tap <strong>Add to Home Screen</strong>.</li>
-            <li>Tap <strong>Add</strong>.</li>
-        </ol>
-        <p style="color:var(--muted);font-size:12px;">Open the link directly in Chrome or Safari, not inside WhatsApp/Facebook in-app browser.</p>
-        <div class="modal-actions">
-            <button class="primary" id="installNativeBtn" style="display:none;" onclick="triggerNativeInstall()">Install Now</button>
-            <button class="secondary" onclick="closeInstallModal()">Close</button>
-        </div>
-    </div>
-</div>
-
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { requireRole, hashPassword } from './auth-helper.js';
     import './theme.js';
+    import { installApp, initOfflineBanner, toast, confirmDialog } from './ui.js';
 
     requireRole('teacher');
-
+    initOfflineBanner();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-
-    let deferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', e => {
-        e.preventDefault();
-        deferredPrompt = e;
-        document.getElementById('installNativeBtn').style.display = 'inline-block';
-    });
-
-    window.installApp = function() {
-        if (deferredPrompt) {
-            deferredPrompt.prompt();
-            deferredPrompt.userChoice.then(() => {
-                deferredPrompt = null;
-                document.getElementById('installNativeBtn').style.display = 'none';
-            });
-        } else {
-            document.getElementById('installModal').classList.add('open');
-        }
-    };
-
-    window.triggerNativeInstall = async function() {
-        if (!deferredPrompt) return;
-        deferredPrompt.prompt();
-        await deferredPrompt.userChoice;
-        deferredPrompt = null;
-        document.getElementById('installNativeBtn').style.display = 'none';
-        closeInstallModal();
-    };
-
-    window.closeInstallModal = function() {
-        document.getElementById('installModal').classList.remove('open');
-    };
 
     const user = localStorage.getItem('loggedInUser');
     const myId = Number(localStorage.getItem('loggedInId'));
@@ -332,8 +245,7 @@
                     let w = img.width, h = img.height;
                     if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
                     else { w = Math.round(w * maxSize / h); h = maxSize; }
-                    canvas.width = w;
-                    canvas.height = h;
+                    canvas.width = w; canvas.height = h;
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, w, h);
                     resolve(canvas.toDataURL('image/jpeg', 0.78));
@@ -509,11 +421,8 @@
         const remarkEl = document.getElementById('teacherRemarkInput');
         const teacher_remark = remarkEl ? remarkEl.value.trim() : (s.teacher_remark || '');
 
-        await supabase.from('students').update({
-            subject_grades: sg,
-            teacher_remark
-        }).eq('id', id);
-        alert('Grades and teacher remark saved for ' + s.name);
+        await supabase.from('students').update({ subject_grades: sg, teacher_remark }).eq('id', id);
+        toast('Grades and teacher remark saved for ' + s.name, 'success');
         loadAll();
     };
 
@@ -531,10 +440,10 @@
     window.uploadCSV = async function() {
         const file = document.getElementById('csvFile').files[0];
         const status = document.getElementById('uploadStatus');
-        if (!file) { alert('Choose a CSV file first'); return; }
+        if (!file) { toast('Choose a CSV file first', 'error'); return; }
         const text = await file.text();
         const lines = text.trim().split(/\r?\n/);
-        if (lines.length < 2) { alert('CSV is empty'); return; }
+        if (lines.length < 2) { toast('CSV is empty', 'error'); return; }
 
         const headers = lines[0].split(',').map(h => h.trim());
         let updated = 0;
@@ -555,13 +464,15 @@
             updated++;
         }
         status.textContent = `Updated grades for ${updated} student(s).`;
+        toast(`Updated grades for ${updated} student(s).`, 'success');
         loadAll();
     };
 
     window.archiveCurrentTerm = async function() {
         const term = document.getElementById('archiveTerm').value.trim();
-        if (!term) { alert('Enter term label e.g. Term 1, 2026'); return; }
-        if (!confirm('Archive current grades into Past Academic History for all students?')) return;
+        if (!term) { toast('Enter term label e.g. Term 1, 2026', 'error'); return; }
+        const ok = await confirmDialog('Archive Results', 'Archive current grades into Past Academic History for all students?', 'Archive');
+        if (!ok) return;
 
         let count = 0;
         for (const s of students) {
@@ -578,22 +489,22 @@
             await supabase.from('students').update({ past_results: past }).eq('id', s.id);
             count++;
         }
-        alert(`Archived results for ${count} student(s).`);
+        toast(`Archived results for ${count} student(s).`, 'success');
         loadAll();
     };
 
     window.changePassword = async function() {
-        if (!me) { alert('Teacher record not found'); return; }
+        if (!me) { toast('Teacher record not found', 'error'); return; }
         const oldP = document.getElementById('oldPass').value.trim();
         const newP = document.getElementById('newPass').value.trim();
         const confP = document.getElementById('confirmPass').value.trim();
-        if (newP.length < 6) { alert('New password must be at least 6 characters'); return; }
-        if (newP !== confP) { alert('New passwords do not match'); return; }
+        if (newP.length < 6) { toast('New password must be at least 6 characters', 'error'); return; }
+        if (newP !== confP) { toast('New passwords do not match', 'error'); return; }
         const oldHash = await hashPassword(oldP);
-        if (me.password_hash !== oldHash) { alert('Current password is incorrect'); return; }
+        if (me.password_hash !== oldHash) { toast('Current password is incorrect', 'error'); return; }
         const newHash = await hashPassword(newP);
         await supabase.from('teachers').update({ password_hash: newHash }).eq('id', me.id);
-        alert('Password updated.');
+        toast('Password updated.', 'success');
         document.getElementById('oldPass').value = '';
         document.getElementById('newPass').value = '';
         document.getElementById('confirmPass').value = '';

@@ -4,33 +4,24 @@
     <title>Elite Schools Portal</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#14532d">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Elite Schools">
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="logo.jpeg">
+    <link rel="icon" href="logo.jpeg">
     <link rel="stylesheet" href="shared.css">
     <style>
         body {
-            background: #eef2f6;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            padding: 20px;
+            background: #eef2f6; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; min-height: 100vh; padding: 20px;
         }
         [data-theme="dark"] body { background: #0f172a; }
         .login-box {
-            background: var(--card);
-            border: 1px solid var(--border);
-            padding: 32px 28px;
-            border-radius: 12px;
-            width: 100%;
-            max-width: 380px;
-            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
-            text-align: center;
+            background: var(--card); border: 1px solid var(--border); padding: 32px 28px;
+            border-radius: 12px; width: 100%; max-width: 380px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08); text-align: center;
         }
         .logo { width: 90px; margin-bottom: 10px; border-radius: 8px; }
         .login-box h2 { color: var(--primary); font-size: 19px; letter-spacing: 0.5px; margin: 0 0 4px; }
@@ -42,27 +33,19 @@
         #changePassBox h3 { font-size: 15px; margin-bottom: 10px; }
         #changePassBox input { width: 100%; margin-bottom: 8px; }
         .theme-btn {
-            position: fixed; top: 14px; right: 14px;
-            background: var(--card); color: var(--text);
-            border: 1px solid var(--border); border-radius: 6px;
-            padding: 6px 12px; cursor: pointer; font-size: 13px;
+            position: fixed; top: 14px; right: 14px; background: var(--card); color: var(--text);
+            border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px;
         }
         .install-top-btn {
-            position: fixed; top: 14px; right: 118px;
-            background: var(--primary); color: #fff;
-            border: none; border-radius: 6px;
-            padding: 6px 12px; cursor: pointer; font-size: 13px; font-weight: 600;
+            position: fixed; top: 14px; right: 118px; background: var(--primary); color: #fff;
+            border: none; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; font-weight: 600;
         }
-        .login-copyright {
-            margin-top: 18px;
-            font-size: 12px;
-            color: var(--muted);
-        }
+        .login-copyright { margin-top: 18px; font-size: 12px; color: var(--muted); }
     </style>
 </head>
 <body>
     <button class="theme-btn" onclick="toggleTheme()">Theme</button>
-    <button class="install-top-btn" id="pwaInstallBtn" onclick="installApp()">Install App</button>
+    <button class="install-top-btn" onclick="installApp()">Install App</button>
 
     <div class="login-box">
         <img src="logo.jpeg" alt="Elite Schools" class="logo">
@@ -89,74 +72,14 @@
         <div class="login-copyright">© 2026 Elite Schools. All Rights Reserved.</div>
     </div>
 
-    <!-- Clean Install Modal (No browser alert) -->
-    <div class="modal-overlay" id="installModal">
-        <div class="modal-box">
-            <h3>Install Elite Schools Portal</h3>
-            <p><strong>On Android (Chrome):</strong></p>
-            <ol>
-                <li>Tap the browser menu (three dots).</li>
-                <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-                <li>Confirm <strong>Install</strong>.</li>
-            </ol>
-            <p><strong>On iPhone / iPad (Safari):</strong></p>
-            <ol>
-                <li>Tap the <strong>Share</strong> button at the bottom.</li>
-                <li>Scroll and tap <strong>Add to Home Screen</strong>.</li>
-                <li>Tap <strong>Add</strong>.</li>
-            </ol>
-            <p style="color:var(--muted);font-size:12px;">
-                Open this link directly in Chrome or Safari — not inside WhatsApp or Facebook in-app browser.
-            </p>
-            <div class="modal-actions">
-                <button class="primary" id="installNativeBtn" style="display:none;" onclick="triggerNativeInstall()">Install Now</button>
-                <button class="secondary" onclick="closeInstallModal()">Close</button>
-            </div>
-        </div>
-    </div>
-
     <script type="module">
         import { supabase } from './supabase-config.js';
         import { hashPassword } from './auth-helper.js';
         import './theme.js';
+        import { installApp, initOfflineBanner, toast } from './ui.js';
 
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('./sw.js').catch(() => {});
-        }
-
-        let deferredPrompt = null;
-        window.addEventListener('beforeinstallprompt', e => {
-            e.preventDefault();
-            deferredPrompt = e;
-            const btn = document.getElementById('installNativeBtn');
-            if (btn) btn.style.display = 'inline-block';
-        });
-
-        window.installApp = function() {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                deferredPrompt.userChoice.then(() => {
-                    deferredPrompt = null;
-                    const btn = document.getElementById('installNativeBtn');
-                    if (btn) btn.style.display = 'none';
-                });
-            } else {
-                document.getElementById('installModal').classList.add('open');
-            }
-        };
-
-        window.triggerNativeInstall = async function() {
-            if (!deferredPrompt) return;
-            deferredPrompt.prompt();
-            await deferredPrompt.userChoice;
-            deferredPrompt = null;
-            document.getElementById('installNativeBtn').style.display = 'none';
-            closeInstallModal();
-        };
-
-        window.closeInstallModal = function() {
-            document.getElementById('installModal').classList.remove('open');
-        };
+        initOfflineBanner();
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
         let pendingUser = null;
         function showMsg(text) { document.getElementById('statusMsg').textContent = text; }
@@ -232,9 +155,7 @@
 
             const hashed = await hashPassword(p1);
             const { error } = await supabase.from(pendingUser.table).update({
-                password_hash: hashed,
-                temp_password: null,
-                must_change_password: false
+                password_hash: hashed, temp_password: null, must_change_password: false
             }).eq('id', pendingUser.id);
             if (error) { showMsg('Error: ' + error.message); return; }
 

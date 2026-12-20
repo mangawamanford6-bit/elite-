@@ -4,61 +4,26 @@
     <title>Elite Schools - Student Portal</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#14532d">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Elite Schools">
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="logo.jpeg">
+    <link rel="icon" href="logo.jpeg">
     <link rel="stylesheet" href="shared.css">
     <style>
-        .subject-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 12px;
-        }
-        .subject-card {
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 12px 14px;
-            background: var(--bg);
-        }
-        .subject-code {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--muted);
-            text-transform: uppercase;
-        }
-        .subject-name {
-            font-size: 15px;
-            font-weight: 600;
-            margin-top: 3px;
-        }
-        .info-table td:first-child {
-            width: 220px;
-            color: var(--muted);
-            font-weight: 500;
-        }
-        .remark-box {
-            margin-top: 14px;
-            padding: 14px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-        }
-        .remark-box h4 {
-            margin: 0 0 6px;
-            font-size: 14px;
-            color: var(--primary);
-        }
-        .remark-box p {
-            margin: 0;
-            font-size: 14px;
-            line-height: 1.5;
-        }
+        .subject-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+        .subject-card { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: var(--bg); }
+        .subject-code { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+        .subject-name { font-size: 15px; font-weight: 600; margin-top: 3px; }
+        .info-table td:first-child { width: 220px; color: var(--muted); font-weight: 500; }
+        .remark-box { margin-top: 14px; padding: 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+        .remark-box h4 { margin: 0 0 6px; font-size: 14px; color: var(--primary); }
+        .remark-box p { margin: 0; font-size: 14px; line-height: 1.5; }
         .print-header { display: none; }
         @media print {
-            .sidebar, .topbar, .notif-panel, .no-print, .copyright-bar, .modal-overlay { display: none !important; }
+            .sidebar, .topbar, .notif-panel, .no-print, .copyright-bar, .modal-overlay, .toast-container, .offline-banner { display: none !important; }
             body { background: #fff !important; color: #000 !important; }
             .content-area { padding: 0 !important; max-width: 100% !important; }
             .card { border: none !important; box-shadow: none !important; padding: 0 !important; }
@@ -71,31 +36,17 @@
 <div class="app-shell">
     <aside class="sidebar">
         <div class="sidebar-brand">
-            <img id="sidebarAvatarImg" class="avatar-small" src="icon-192.png" alt="Profile" style="display:none;">
+            <img id="sidebarAvatarImg" class="avatar-small" src="logo.jpeg" alt="Profile" style="display:none;">
             <div id="sidebarAvatarInitial" class="avatar-initial">S</div>
             <span>ELITE SCHOOLS</span>
         </div>
-        <button class="nav-item active" data-target="dashboard" onclick="showSection('dashboard', this)">
-            <span class="nav-icon">🏠</span> Dashboard
-        </button>
-        <button class="nav-item" data-target="profile" onclick="showSection('profile', this)">
-            <span class="nav-icon">👤</span> Profile
-        </button>
-        <button class="nav-item" data-target="registration" onclick="showSection('registration', this)">
-            <span class="nav-icon">📄</span> Registration
-        </button>
-        <button class="nav-item" data-target="subjects" onclick="showSection('subjects', this)">
-            <span class="nav-icon">📖</span> My Subjects
-        </button>
-        <button class="nav-item" data-target="invoices" onclick="showSection('invoices', this)">
-            <span class="nav-icon">🧾</span> My Invoices
-        </button>
-        <button class="nav-item" data-target="results" onclick="showSection('results', this)">
-            <span class="nav-icon">🕒</span> My Released Results
-        </button>
-        <button class="nav-item" data-target="settings" onclick="showSection('settings', this)">
-            <span class="nav-icon">⚙️</span> Settings
-        </button>
+        <button class="nav-item active" onclick="showSection('dashboard', this)"><span class="nav-icon">🏠</span> Dashboard</button>
+        <button class="nav-item" onclick="showSection('profile', this)"><span class="nav-icon">👤</span> Profile</button>
+        <button class="nav-item" onclick="showSection('registration', this)"><span class="nav-icon">📄</span> Registration</button>
+        <button class="nav-item" onclick="showSection('subjects', this)"><span class="nav-icon">📖</span> My Subjects</button>
+        <button class="nav-item" onclick="showSection('invoices', this)"><span class="nav-icon">🧾</span> My Invoices</button>
+        <button class="nav-item" onclick="showSection('results', this)"><span class="nav-icon">🕒</span> My Released Results</button>
+        <button class="nav-item" onclick="showSection('settings', this)"><span class="nav-icon">⚙️</span> Settings</button>
         <div class="sidebar-footer">© 2026 Elite Schools.<br>All Rights Reserved.</div>
     </aside>
 
@@ -104,7 +55,7 @@
             <div class="topbar-title">Student Portal</div>
             <div class="topbar-actions">
                 <button class="btn-top" onclick="toggleTheme()">Theme</button>
-                <button class="btn-top" id="pwaInstallBtn" onclick="installApp()">Install App</button>
+                <button class="btn-top" onclick="installApp()">Install App</button>
                 <button class="btn-top" onclick="toggleNotif()">Announcements <span class="notif-dot" id="notifCount">0</span></button>
                 <button class="btn-top" onclick="logout()">Logout</button>
             </div>
@@ -116,7 +67,6 @@
         </div>
 
         <div class="content-area">
-            <!-- DASHBOARD -->
             <section id="sec-dashboard" class="page-section active">
                 <div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
                     <div>
@@ -131,7 +81,6 @@
                         <span id="avatarStatus" style="font-size:12px;color:var(--muted);margin-left:8px;"></span>
                     </div>
                 </div>
-
                 <div class="grid-stats" id="dashboardStats"></div>
                 <div class="card">
                     <h3>Recent Announcements</h3>
@@ -139,7 +88,6 @@
                 </div>
             </section>
 
-            <!-- PROFILE -->
             <section id="sec-profile" class="page-section">
                 <h2>Profile</h2>
                 <div class="card">
@@ -155,7 +103,6 @@
                             <button class="primary" onclick="document.getElementById('avatarInput').click()">Upload Photo</button>
                         </div>
                     </div>
-
                     <table class="info-table">
                         <tr><td>Full Name</td><td id="profName">-</td></tr>
                         <tr><td>Registration Number</td><td id="profReg">-</td></tr>
@@ -164,7 +111,6 @@
                         <tr><td>Academic Year</td><td>2025 / 2026</td></tr>
                         <tr><td>Registration Status</td><td id="profRegStatus">-</td></tr>
                     </table>
-
                     <h3 style="margin-top:20px;">Update Personal Information</h3>
                     <div class="form-row">
                         <input id="profPhone" placeholder="Phone Number" style="flex:1;">
@@ -185,7 +131,6 @@
                 </div>
             </section>
 
-            <!-- REGISTRATION -->
             <section id="sec-registration" class="page-section">
                 <div class="print-header">
                     <h1>ELITE SCHOOLS</h1>
@@ -209,7 +154,6 @@
                 </div>
             </section>
 
-            <!-- MY SUBJECTS -->
             <section id="sec-subjects" class="page-section">
                 <h2>My Subjects</h2>
                 <div class="card">
@@ -217,7 +161,6 @@
                 </div>
             </section>
 
-            <!-- MY INVOICES -->
             <section id="sec-invoices" class="page-section">
                 <h2>My Invoices &amp; Fee Particulars</h2>
                 <div class="card">
@@ -237,7 +180,6 @@
                 </div>
             </section>
 
-            <!-- RESULTS (with Teacher Remark + Head Teacher Remark) -->
             <section id="sec-results" class="page-section">
                 <div id="resultsPrintArea">
                     <div class="print-header">
@@ -261,19 +203,16 @@
                                 <strong>Class Position:</strong> <span id="resRank">-</span> &nbsp;|&nbsp;
                                 <strong>Status:</strong> <span id="resPassFail">-</span>
                             </p>
-
                             <div class="remark-box">
                                 <h4>Teacher's Remark</h4>
                                 <p id="resTeacherRemark">No teacher remark yet.</p>
                             </div>
-
                             <div class="remark-box">
                                 <h4>Head Teacher's Remark</h4>
                                 <p id="resHeadRemark">No head teacher remark yet.</p>
                             </div>
                         </div>
                     </div>
-
                     <div class="card">
                         <h3>Past Academic History</h3>
                         <table>
@@ -287,7 +226,6 @@
                 <button class="primary no-print" onclick="window.print()">Print Statement of Results</button>
             </section>
 
-            <!-- SETTINGS -->
             <section id="sec-settings" class="page-section">
                 <h2>Settings &amp; Security</h2>
                 <div class="card" style="max-width:520px;">
@@ -309,87 +247,26 @@
     </div>
 </div>
 
-<!-- Install Modal -->
-<div class="modal-overlay" id="installModal">
-    <div class="modal-box">
-        <h3>Install Elite Schools Portal</h3>
-        <p><strong>On Android (Chrome):</strong></p>
-        <ol>
-            <li>Tap the browser menu (three dots).</li>
-            <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-            <li>Confirm <strong>Install</strong>.</li>
-        </ol>
-        <p><strong>On iPhone / iPad (Safari):</strong></p>
-        <ol>
-            <li>Tap the <strong>Share</strong> button at the bottom.</li>
-            <li>Scroll and tap <strong>Add to Home Screen</strong>.</li>
-            <li>Tap <strong>Add</strong>.</li>
-        </ol>
-        <p style="color:var(--muted);font-size:12px;">Open the link directly in Chrome or Safari, not inside WhatsApp/Facebook in-app browser.</p>
-        <div class="modal-actions">
-            <button class="primary" id="installNativeBtn" style="display:none;" onclick="triggerNativeInstall()">Install Now</button>
-            <button class="secondary" onclick="closeInstallModal()">Close</button>
-        </div>
-    </div>
-</div>
-
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { requireRole, hashPassword } from './auth-helper.js';
     import './theme.js';
+    import { installApp, initOfflineBanner, toast } from './ui.js';
 
     requireRole('student');
-
+    initOfflineBanner();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-
-    let deferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', e => {
-        e.preventDefault();
-        deferredPrompt = e;
-        document.getElementById('installNativeBtn').style.display = 'inline-block';
-    });
-
-    window.installApp = function() {
-        if (deferredPrompt) {
-            deferredPrompt.prompt();
-            deferredPrompt.userChoice.then(() => {
-                deferredPrompt = null;
-                document.getElementById('installNativeBtn').style.display = 'none';
-            });
-        } else {
-            document.getElementById('installModal').classList.add('open');
-        }
-    };
-
-    window.triggerNativeInstall = async function() {
-        if (!deferredPrompt) return;
-        deferredPrompt.prompt();
-        await deferredPrompt.userChoice;
-        deferredPrompt = null;
-        document.getElementById('installNativeBtn').style.display = 'none';
-        closeInstallModal();
-    };
-
-    window.closeInstallModal = function() {
-        document.getElementById('installModal').classList.remove('open');
-    };
 
     const username = localStorage.getItem('loggedInUser');
     const myId = Number(localStorage.getItem('loggedInId'));
 
     const SUBJECTS = [
-        { code: 'MATH', name: 'Mathematics' },
-        { code: 'ENG', name: 'English' },
-        { code: 'BIO', name: 'Biology' },
-        { code: 'CHEM', name: 'Chemistry' },
-        { code: 'PHY', name: 'Physics' },
-        { code: 'HIST', name: 'History' },
-        { code: 'GEO', name: 'Geography' },
-        { code: 'AGR', name: 'Agriculture' },
-        { code: 'BUS', name: 'Business Studies' },
-        { code: 'COMP', name: 'Computer Studies' },
-        { code: 'CHI', name: 'Chichewa' },
-        { code: 'RE', name: 'Religious Education' }
+        { code: 'MATH', name: 'Mathematics' }, { code: 'ENG', name: 'English' },
+        { code: 'BIO', name: 'Biology' }, { code: 'CHEM', name: 'Chemistry' },
+        { code: 'PHY', name: 'Physics' }, { code: 'HIST', name: 'History' },
+        { code: 'GEO', name: 'Geography' }, { code: 'AGR', name: 'Agriculture' },
+        { code: 'BUS', name: 'Business Studies' }, { code: 'COMP', name: 'Computer Studies' },
+        { code: 'CHI', name: 'Chichewa' }, { code: 'RE', name: 'Religious Education' }
     ];
 
     let students = [], me = null, announcements = [], academics = { term: 'Term 1, 2026', resultsReleased: true };
@@ -398,7 +275,6 @@
         const c = (s.class_name || '').toLowerCase();
         return c.includes('form 3') || c.includes('form 4');
     }
-
     function convertMark(mark, s) {
         if (mark === undefined || mark === '' || isNaN(mark)) return 'Not graded';
         const m = Number(mark);
@@ -410,23 +286,16 @@
         if (m >= 80) return 'A'; if (m >= 70) return 'B'; if (m >= 60) return 'C';
         if (m >= 50) return 'D'; return 'F';
     }
-
     function averageMark(s) {
         const sg = s.subject_grades || {};
         const vals = Object.values(sg).filter(v => v !== '' && !isNaN(v)).map(Number);
         if (vals.length === 0) return null;
         return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
     }
-
     function getClassRank(student) {
         if (!student.class_name) return '-';
-        const sameClass = students.filter(s =>
-            (s.class_name || '').toLowerCase() === student.class_name.toLowerCase()
-        );
-        const withMarks = sameClass
-            .map(s => ({ name: s.name, avg: averageMark(s) }))
-            .filter(x => x.avg !== null)
-            .sort((a, b) => b.avg - a.avg);
+        const sameClass = students.filter(s => (s.class_name || '').toLowerCase() === student.class_name.toLowerCase());
+        const withMarks = sameClass.map(s => ({ name: s.name, avg: averageMark(s) })).filter(x => x.avg !== null).sort((a, b) => b.avg - a.avg);
         const pos = withMarks.findIndex(x => x.name === student.name) + 1;
         if (pos === 0) return 'Not ranked';
         const suffix = n => n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th';
@@ -456,8 +325,7 @@
                     let w = img.width, h = img.height;
                     if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
                     else { w = Math.round(w * maxSize / h); h = maxSize; }
-                    canvas.width = w;
-                    canvas.height = h;
+                    canvas.width = w; canvas.height = h;
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, w, h);
                     resolve(canvas.toDataURL('image/jpeg', 0.78));
@@ -560,22 +428,10 @@
         document.getElementById('dashSubMeta').textContent = `${me.class_name || 'Class not set'} • Reg: ${me.reg_number || '-'} • ${feesNum > 0 ? 'Fees Pending' : 'Fees Cleared'}`;
 
         document.getElementById('dashboardStats').innerHTML = `
-            <div class="stat-card">
-                <div class="stat-title">Class Level</div>
-                <div class="stat-value">${me.class_name || 'Not set'}</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-title">Overall Average</div>
-                <div class="stat-value">${academics.resultsReleased !== false ? avgDisplay : 'Pending'}</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-title">Fees Balance</div>
-                <div class="stat-value" style="font-size:18px;">${fees}</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-title">Registration Status</div>
-                <div class="stat-value" style="font-size:16px;">${isRegistered ? 'Registered' : 'Pending (Fees)'}</div>
-            </div>
+            <div class="stat-card"><div class="stat-title">Class Level</div><div class="stat-value">${me.class_name || 'Not set'}</div></div>
+            <div class="stat-card"><div class="stat-title">Overall Average</div><div class="stat-value">${academics.resultsReleased !== false ? avgDisplay : 'Pending'}</div></div>
+            <div class="stat-card"><div class="stat-title">Fees Balance</div><div class="stat-value" style="font-size:18px;">${fees}</div></div>
+            <div class="stat-card"><div class="stat-title">Registration Status</div><div class="stat-value" style="font-size:16px;">${isRegistered ? 'Registered' : 'Pending (Fees)'}</div></div>
         `;
 
         const annHtml = announcements.length
@@ -590,7 +446,6 @@
         document.getElementById('notifCount').textContent = announcements.length;
         document.getElementById('notifList').innerHTML = annHtml;
 
-        // Profile
         document.getElementById('profName').textContent = me.name;
         document.getElementById('profReg').textContent = me.reg_number || '-';
         document.getElementById('profClass').textContent = me.class_name || '-';
@@ -604,7 +459,6 @@
         document.getElementById('profAddress').value = info.address || '';
         document.getElementById('profBio').value = info.bio || '';
 
-        // Registration
         document.getElementById('regTerm').textContent = academics.term || 'Term 1, 2026';
         document.getElementById('regClass').textContent = me.class_name || '-';
         document.getElementById('regStatus').innerHTML = regBadge;
@@ -612,15 +466,12 @@
         document.getElementById('regPendingBox').style.display = isRegistered ? 'none' : 'block';
         document.getElementById('regActiveBox').style.display = isRegistered ? 'block' : 'none';
 
-        // Subjects
         document.getElementById('subjectGrid').innerHTML = SUBJECTS.map(s => `
             <div class="subject-card">
                 <div class="subject-code">${s.code}</div>
                 <div class="subject-name">${s.name}</div>
-            </div>
-        `).join('');
+            </div>`).join('');
 
-        // Invoices
         const feeItems = Array.isArray(me.fee_items) && me.fee_items.length
             ? me.fee_items
             : [
@@ -629,22 +480,15 @@
                 { item: 'Examination & Stationery', amount: Math.round(feesNum * 0.1) }
             ];
 
-        document.getElementById('feeParticularsBody').innerHTML = feeItems.map(f => `
-            <tr><td>${f.item}</td><td>${Number(f.amount || 0).toLocaleString()}</td></tr>
-        `).join('');
+        document.getElementById('feeParticularsBody').innerHTML = feeItems.map(f =>
+            `<tr><td>${f.item}</td><td>${Number(f.amount || 0).toLocaleString()}</td></tr>`).join('');
         document.getElementById('invBalance').textContent = fees;
 
         const payments = Array.isArray(me.payments) ? me.payments : [];
         document.getElementById('paymentHistoryBody').innerHTML = payments.length
-            ? payments.map(p => `
-                <tr>
-                    <td>${p.date}</td>
-                    <td>${Number(p.amount).toLocaleString()}</td>
-                    <td><span class="badge badge-pass">Received</span></td>
-                </tr>`).join('')
+            ? payments.map(p => `<tr><td>${p.date}</td><td>${Number(p.amount).toLocaleString()}</td><td><span class="badge badge-pass">Received</span></td></tr>`).join('')
             : '<tr><td colspan="3" style="color:var(--muted);">No payments recorded yet.</td></tr>';
 
-        // Results
         const sg = me.subject_grades || {};
         document.getElementById('resTerm').textContent = academics.term || 'Term 1, 2026';
         document.getElementById('resMeta').textContent = `${me.name} • ${me.class_name || '-'} • Reg: ${me.reg_number || '-'}`;
@@ -669,24 +513,16 @@
                 : (pass ? '<span class="badge badge-pass">PASS</span>' : '<span class="badge badge-fail">FAIL</span>');
 
             document.getElementById('resTeacherRemark').textContent =
-                me.teacher_remark && me.teacher_remark.trim()
-                    ? me.teacher_remark
-                    : 'No teacher remark provided.';
-
+                me.teacher_remark && me.teacher_remark.trim() ? me.teacher_remark : 'No teacher remark provided.';
             document.getElementById('resHeadRemark').textContent =
-                me.headteacher_remark && me.headteacher_remark.trim()
-                    ? me.headteacher_remark
-                    : 'No head teacher remark provided.';
+                me.headteacher_remark && me.headteacher_remark.trim() ? me.headteacher_remark : 'No head teacher remark provided.';
         }
 
         const past = Array.isArray(me.past_results) ? me.past_results : [];
         document.getElementById('pastHistoryBody').innerHTML = past.length
             ? past.map(p => `
                 <tr>
-                    <td>${p.term}</td>
-                    <td>${p.class_name || '-'}</td>
-                    <td>${p.average || '-'}</td>
-                    <td>${p.grade || '-'}</td>
+                    <td>${p.term}</td><td>${p.class_name || '-'}</td><td>${p.average || '-'}</td><td>${p.grade || '-'}</td>
                     <td><span class="badge ${p.status === 'PASS' ? 'badge-pass' : 'badge-fail'}">${p.status || '-'}</span></td>
                 </tr>`).join('')
             : '<tr><td colspan="5" style="color:var(--muted);">No archived past academic records yet.</td></tr>';
@@ -698,15 +534,15 @@
         const newP = document.getElementById('newPass').value.trim();
         const confP = document.getElementById('confirmPass').value.trim();
 
-        if (newP.length < 6) { alert('New password must be at least 6 characters'); return; }
-        if (newP !== confP) { alert('New passwords do not match'); return; }
+        if (newP.length < 6) { toast('New password must be at least 6 characters', 'error'); return; }
+        if (newP !== confP) { toast('New passwords do not match', 'error'); return; }
 
         const oldHash = await hashPassword(oldP);
-        if (me.password_hash !== oldHash) { alert('Current password is incorrect'); return; }
+        if (me.password_hash !== oldHash) { toast('Current password is incorrect', 'error'); return; }
 
         const newHash = await hashPassword(newP);
         await supabase.from('students').update({ password_hash: newHash }).eq('id', me.id);
-        alert('Password updated successfully.');
+        toast('Password updated successfully.', 'success');
         document.getElementById('oldPass').value = '';
         document.getElementById('newPass').value = '';
         document.getElementById('confirmPass').value = '';

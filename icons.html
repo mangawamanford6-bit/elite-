@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Generate App Icons - Elite Schools</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 30px; background: #f4f6f8; text-align: center; color: #1e293b; }
+    button, input { padding: 12px 20px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; margin: 6px; }
+    button { background: #14532d; color: #fff; border: none; }
+    input { background: #fff; border: 2px solid #14532d; }
+    .row { display: flex; justify-content: center; gap: 30px; margin-top: 20px; flex-wrap: wrap; }
+    .icon-box { background: #fff; padding: 14px; border-radius: 10px; border: 1px solid #cbd5e1; }
+    img { border: 1px solid #ccc; display: block; margin: 0 auto 10px; background: #fff; }
+    .hint { color: #64748b; font-size: 13px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <h2>Elite Schools App Icon Generator</h2>
+  <p>Step 1: Click below and choose your <strong>logo.jpeg</strong> file.</p>
+  <input type="file" id="logoPicker" accept="image/*">
+
+  <div id="output" style="display:none; margin-top:20px;">
+    <div class="row">
+      <div class="icon-box">
+        <p><strong>icon-192.png</strong> (192 × 192)</p>
+        <img id="preview192" width="192" height="192" alt="icon-192">
+        <br>
+        <button onclick="downloadIcon('preview192', 'icon-192.png')">Download icon-192.png</button>
+        <div class="hint">Or right-click the image → Save image as...</div>
+      </div>
+      <div class="icon-box">
+        <p><strong>icon-512.png</strong> (512 × 512)</p>
+        <img id="preview512" width="256" height="256" alt="icon-512">
+        <br>
+        <button onclick="downloadIcon('preview512', 'icon-512.png')">Download icon-512.png</button>
+        <div class="hint">Or right-click the image → Save image as...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const picker = document.getElementById('logoPicker');
+    picker.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          document.getElementById('preview192').src = makeIcon(img, 192);
+          document.getElementById('preview512').src = makeIcon(img, 512);
+          document.getElementById('output').style.display = 'block';
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function makeIcon(img, size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // White background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+
+      // Fit image inside with padding
+      const pad = Math.round(size * 0.08);
+      const maxW = size - pad * 2;
+      const maxH = size - pad * 2;
+      const ratio = Math.min(maxW / img.width, maxH / img.height);
+      const w = img.width * ratio;
+      const h = img.height * ratio;
+      const x = (size - w) / 2;
+      const y = (size - h) / 2;
+
+      ctx.drawImage(img, x, y, w, h);
+      return canvas.toDataURL('image/png');
+    }
+
+    function downloadIcon(imgId, filename) {
+      const src = document.getElementById(imgId).src;
+      const a = document.createElement('a');
+      a.href = src;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  </script>
+</body>
+</html>

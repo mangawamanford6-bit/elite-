@@ -4,12 +4,13 @@
     <title>Elite Schools - Administration</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#14532d">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Elite Schools">
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="logo.jpeg">
+    <link rel="icon" href="logo.jpeg">
     <link rel="stylesheet" href="shared.css">
 </head>
 <body>
@@ -31,13 +32,12 @@
             <div class="topbar-title">Administration Panel</div>
             <div class="topbar-actions">
                 <button class="btn-top" onclick="toggleTheme()">Theme</button>
-                <button class="btn-top" id="pwaInstallBtn" onclick="installApp()">Install App</button>
+                <button class="btn-top" onclick="installApp()">Install App</button>
                 <button class="btn-top" onclick="logout()">Logout</button>
             </div>
         </div>
 
         <div class="content-area">
-            <!-- DASHBOARD -->
             <section id="sec-dashboard" class="page-section active">
                 <h2>School Overview</h2>
                 <div class="grid-stats" id="stats"></div>
@@ -47,7 +47,6 @@
                 </div>
             </section>
 
-            <!-- STUDENTS -->
             <section id="sec-students" class="page-section">
                 <h2>Students Management</h2>
                 <div class="card">
@@ -75,7 +74,6 @@
                 </div>
             </section>
 
-            <!-- TEACHERS -->
             <section id="sec-teachers" class="page-section">
                 <h2>Teachers Management</h2>
                 <div class="card">
@@ -96,10 +94,8 @@
                 </div>
             </section>
 
-            <!-- EXAMS & RELEASE -->
             <section id="sec-academics" class="page-section">
                 <h2>Exams, Results Release &amp; Head Teacher Remarks</h2>
-
                 <div class="card">
                     <h3>Exam Release Control</h3>
                     <div class="form-row">
@@ -115,7 +111,6 @@
                         Teachers can upload grades, but students will only see them when set to <strong>Released to Students</strong>.
                     </p>
                 </div>
-
                 <div class="card">
                     <h3>Head Teacher Remarks &amp; Results Summary</h3>
                     <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">
@@ -127,14 +122,8 @@
                     <table>
                         <thead>
                             <tr>
-                                <th>Reg No</th>
-                                <th>Student</th>
-                                <th>Class</th>
-                                <th>Average</th>
-                                <th>Status</th>
-                                <th>Teacher Remark</th>
-                                <th>Head Teacher Remark</th>
-                                <th>Action</th>
+                                <th>Reg No</th><th>Student</th><th>Class</th><th>Average</th><th>Status</th>
+                                <th>Teacher Remark</th><th>Head Teacher Remark</th><th>Action</th>
                             </tr>
                         </thead>
                         <tbody id="resultsSummaryBody"></tbody>
@@ -142,7 +131,6 @@
                 </div>
             </section>
 
-            <!-- FINANCE -->
             <section id="sec-finance" class="page-section">
                 <h2>Finance, Fees &amp; Invoices</h2>
                 <div class="card">
@@ -154,7 +142,6 @@
                 </div>
             </section>
 
-            <!-- ANNOUNCEMENTS -->
             <section id="sec-announcements" class="page-section">
                 <h2>Announcements</h2>
                 <div class="card">
@@ -169,7 +156,6 @@
                 </div>
             </section>
 
-            <!-- SETTINGS -->
             <section id="sec-settings" class="page-section">
                 <h2>System Settings</h2>
                 <div class="card" style="max-width:520px;">
@@ -190,72 +176,15 @@
     </div>
 </div>
 
-<!-- Install Modal -->
-<div class="modal-overlay" id="installModal">
-    <div class="modal-box">
-        <h3>Install Elite Schools Portal</h3>
-        <p><strong>On Android (Chrome):</strong></p>
-        <ol>
-            <li>Tap the browser menu (three dots).</li>
-            <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-            <li>Confirm <strong>Install</strong>.</li>
-        </ol>
-        <p><strong>On iPhone / iPad (Safari):</strong></p>
-        <ol>
-            <li>Tap the <strong>Share</strong> button at the bottom.</li>
-            <li>Scroll and tap <strong>Add to Home Screen</strong>.</li>
-            <li>Tap <strong>Add</strong>.</li>
-        </ol>
-        <p style="color:var(--muted);font-size:12px;">Open the link directly in Chrome or Safari, not inside WhatsApp/Facebook in-app browser.</p>
-        <div class="modal-actions">
-            <button class="primary" id="installNativeBtn" style="display:none;" onclick="triggerNativeInstall()">Install Now</button>
-            <button class="secondary" onclick="closeInstallModal()">Close</button>
-        </div>
-    </div>
-</div>
-
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { generateOTP, requireRole, hashPassword } from './auth-helper.js';
     import './theme.js';
+    import { installApp, initOfflineBanner, toast, confirmDialog, formDialog } from './ui.js';
 
     requireRole('admin');
-
+    initOfflineBanner();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-
-    let deferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', e => {
-        e.preventDefault();
-        deferredPrompt = e;
-        const b = document.getElementById('installNativeBtn');
-        if (b) b.style.display = 'inline-block';
-    });
-
-    window.installApp = function() {
-        if (deferredPrompt) {
-            deferredPrompt.prompt();
-            deferredPrompt.userChoice.then(() => {
-                deferredPrompt = null;
-                const b = document.getElementById('installNativeBtn');
-                if (b) b.style.display = 'none';
-            });
-        } else {
-            document.getElementById('installModal').classList.add('open');
-        }
-    };
-
-    window.triggerNativeInstall = async function() {
-        if (!deferredPrompt) return;
-        deferredPrompt.prompt();
-        await deferredPrompt.userChoice;
-        deferredPrompt = null;
-        document.getElementById('installNativeBtn').style.display = 'none';
-        closeInstallModal();
-    };
-
-    window.closeInstallModal = function() {
-        document.getElementById('installModal').classList.remove('open');
-    };
 
     let students = [], teachers = [], announcements = [], academics = { term: 'Term 1, 2026', resultsReleased: true };
 
@@ -280,15 +209,11 @@
         if (vals.length === 0) return null;
         return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
     }
-
     function defaultHeadTeacherRemark(avg) {
         if (avg === null) return '';
-        if (avg >= 50) {
-            return 'The Head Teacher wishes to congratulate you for doing well in your examination. Keep up the excellent work!';
-        }
+        if (avg >= 50) return 'The Head Teacher wishes to congratulate you for doing well in your examination. Keep up the excellent work!';
         return 'The Head Teacher encourages you to work harder and put in more effort in your studies next term.';
     }
-
     function regStatusBadge(s) {
         const fees = Number(s.fees) || 0;
         return fees <= 0
@@ -423,22 +348,23 @@
         const val = el.value.trim();
         await supabase.from('students').update({ headteacher_remark: val }).eq('id', id);
         s.headteacher_remark = val;
-        alert('Head Teacher remark saved for ' + s.name);
+        toast('Head Teacher remark saved for ' + s.name, 'success');
     };
 
     window.autoRemarkOne = async function(id) {
         const s = students.find(x => x.id === id);
         if (!s) return;
-        const avg = averageMark(s);
-        const remark = defaultHeadTeacherRemark(avg);
+        const remark = defaultHeadTeacherRemark(averageMark(s));
         const el = document.getElementById('ht-remark-' + id);
         if (el) el.value = remark;
         await supabase.from('students').update({ headteacher_remark: remark }).eq('id', id);
         s.headteacher_remark = remark;
+        toast('Remark generated for ' + s.name, 'success');
     };
 
     window.autoGenerateAllRemarks = async function() {
-        if (!confirm('Auto-generate Head Teacher remarks for all graded students based on Pass/Fail?')) return;
+        const ok = await confirmDialog('Auto-Generate Remarks', 'Generate Head Teacher remarks for all graded students?', 'Generate');
+        if (!ok) return;
         let count = 0;
         for (const s of students) {
             const avg = averageMark(s);
@@ -448,7 +374,7 @@
             s.headteacher_remark = remark;
             count++;
         }
-        alert(`Generated Head Teacher remarks for ${count} student(s).`);
+        toast(`Generated Head Teacher remarks for ${count} student(s).`, 'success');
         renderResultsSummary();
     };
 
@@ -456,7 +382,6 @@
         const term = document.getElementById('currentTermInput').value.trim() || 'Term 1, 2026';
         const resultsReleased = document.getElementById('resultsReleasedSelect').value === 'true';
 
-        // If releasing results, ensure graded students have a Head Teacher remark
         if (resultsReleased) {
             for (const s of students) {
                 const avg = averageMark(s);
@@ -472,8 +397,8 @@
         const { error } = await supabase.from('portal_settings').upsert({
             key: 'academics', value: { term, resultsReleased }
         });
-        if (error) { alert(error.message); return; }
-        alert(resultsReleased ? 'Results released to students!' : 'Results hidden / pending release.');
+        if (error) { toast(error.message, 'error'); return; }
+        toast(resultsReleased ? 'Results released to students.' : 'Results hidden / pending release.', 'success');
         loadAll();
     };
 
@@ -505,52 +430,55 @@
     window.clearFeesAndRegister = async function(id) {
         const s = students.find(x => x.id === id);
         if (!s) return;
-        if (!confirm(`Clear fees balance for ${s.name} and activate registration?`)) return;
+        const ok = await confirmDialog('Clear Fees & Register', `Clear fees balance for ${s.name} and activate registration?`, 'Clear & Register');
+        if (!ok) return;
         const payments = Array.isArray(s.payments) ? s.payments : [];
         const currentFees = Number(s.fees) || 0;
-        if (currentFees > 0) {
-            payments.push({ amount: currentFees, date: new Date().toLocaleDateString() });
-        }
+        if (currentFees > 0) payments.push({ amount: currentFees, date: new Date().toLocaleDateString() });
         const { error } = await supabase.from('students').update({
-            fees: 0,
-            registration_status: 'Registered',
-            payments
+            fees: 0, registration_status: 'Registered', payments
         }).eq('id', id);
-        if (error) { alert(error.message); return; }
+        if (error) { toast(error.message, 'error'); return; }
+        toast(`${s.name} registered (fees cleared).`, 'success');
         loadAll();
     };
 
     window.editStudent = async function(id) {
         const s = students.find(x => x.id === id);
         if (!s) return;
-        const name = prompt('Full Name:', s.name); if (name === null) return;
-        const reg = prompt('Reg Number:', s.reg_number || ''); if (reg === null) return;
-        const cls = prompt('Class (Form 1 - Form 4):', s.class_name || 'Form 1'); if (cls === null) return;
-        const fees = prompt('Fees Balance (MWK):', s.fees || 0); if (fees === null) return;
-
-        const feesNum = Number(fees) || 0;
+        const res = await formDialog('Edit Student — ' + s.name, [
+            { name: 'name', label: 'Full Name', value: s.name },
+            { name: 'reg', label: 'Reg Number', value: s.reg_number || '' },
+            { name: 'cls', label: 'Class', type: 'select', options: ['Form 1','Form 2','Form 3','Form 4'], value: s.class_name || 'Form 1' },
+            { name: 'fees', label: 'Fees Balance (MWK)', type: 'number', value: s.fees || 0 }
+        ]);
+        if (!res) return;
+        const feesNum = Number(res.fees) || 0;
         await supabase.from('students').update({
-            name: name.trim() || s.name,
-            reg_number: reg.trim() || s.reg_number,
-            class_name: cls.trim() || s.class_name,
+            name: res.name.trim() || s.name,
+            reg_number: res.reg.trim() || s.reg_number,
+            class_name: res.cls,
             fees: feesNum,
             registration_status: feesNum <= 0 ? 'Registered' : 'Pending'
         }).eq('id', id);
+        toast('Student updated.', 'success');
         loadAll();
     };
 
     window.setFeeParticulars = async function(id) {
         const s = students.find(x => x.id === id);
-        const raw = prompt(
-            `Fee Particulars for ${s.name}\nFormat: Item=Amount, Item=Amount`,
-            (s.fee_items || []).map(f => `${f.item}=${f.amount}`).join(', ') || 'Tuition=70000, Boarding=20000, Exams=10000'
-        );
-        if (raw === null) return;
-        const items = raw.split(',').map(part => {
+        if (!s) return;
+        const res = await formDialog('Fee Particulars — ' + s.name, [
+            { name: 'items', label: 'Format: Item=Amount, Item=Amount', type: 'textarea',
+              value: (s.fee_items || []).map(f => `${f.item}=${f.amount}`).join(', ') || 'Tuition=70000, Boarding=20000, Exams=10000' }
+        ]);
+        if (!res) return;
+        const items = res.items.split(',').map(part => {
             const [item, amount] = part.split('=');
             return item && amount ? { item: item.trim(), amount: Number(amount.trim()) || 0 } : null;
         }).filter(Boolean);
         await supabase.from('students').update({ fee_items: items }).eq('id', id);
+        toast('Fee particulars updated.', 'success');
         loadAll();
     };
 
@@ -559,7 +487,7 @@
         const reg_number = document.getElementById('studentReg').value.trim();
         const class_name = document.getElementById('studentClass').value;
         const fees = Number(document.getElementById('studentFees').value) || 0;
-        if (!name || !reg_number) { alert('Enter name and Reg Number'); return; }
+        if (!name || !reg_number) { toast('Enter name and Reg Number', 'error'); return; }
 
         const otp = generateOTP();
         const { error } = await supabase.from('students').insert({
@@ -569,11 +497,11 @@
             teacher_remark: '', headteacher_remark: '',
             registration_status: fees <= 0 ? 'Registered' : 'Pending'
         });
-        if (error) { alert('Error: ' + error.message); return; }
-        alert(`Student registered.\nReg: ${reg_number}\nTemporary Password: ${otp}\nRegistration: ${fees <= 0 ? 'Registered' : 'Pending until fees cleared'}`);
+        if (error) { toast('Error: ' + error.message, 'error'); return; }
         document.getElementById('studentName').value = '';
         document.getElementById('studentReg').value = '';
         document.getElementById('studentFees').value = '';
+        toast(`Student registered. Temporary password: ${otp}`, 'success', 6000);
         loadAll();
     };
 
@@ -581,26 +509,29 @@
         const name = document.getElementById('teacherName').value.trim();
         const reg_number = document.getElementById('teacherReg').value.trim();
         const subject = document.getElementById('teacherSubject').value.trim();
-        if (!name || !reg_number) { alert('Enter name and Reg Number'); return; }
+        if (!name || !reg_number) { toast('Enter name and Reg Number', 'error'); return; }
         const otp = generateOTP();
         const { error } = await supabase.from('teachers').insert({
             name, reg_number, subject, temp_password: otp, must_change_password: true
         });
-        if (error) { alert('Error: ' + error.message); return; }
-        alert(`Teacher registered.\nReg: ${reg_number}\nTemporary Password: ${otp}`);
+        if (error) { toast('Error: ' + error.message, 'error'); return; }
         document.getElementById('teacherName').value = '';
         document.getElementById('teacherReg').value = '';
         document.getElementById('teacherSubject').value = '';
+        toast(`Teacher registered. Temporary password: ${otp}`, 'success', 6000);
         loadAll();
     };
 
     window.recordPayment = async function(id) {
         const s = students.find(x => x.id === id);
+        if (!s) return;
         const current = Number(s.fees) || 0;
-        const amt = prompt(`Payment for ${s.name}\nBalance: MWK ${current.toLocaleString()}\nAmount paid:`);
-        if (amt === null || amt.trim() === '' || isNaN(amt)) return;
-        const paid = Number(amt);
-        if (paid <= 0) return;
+        const res = await formDialog('Record Payment — ' + s.name, [
+            { name: 'amount', label: `Amount paid (Outstanding: MWK ${current.toLocaleString()})`, type: 'number', placeholder: '0' }
+        ], 'Record Payment');
+        if (!res) return;
+        const paid = Number(res.amount);
+        if (!paid || paid <= 0) { toast('Enter a valid amount', 'error'); return; }
         const payments = Array.isArray(s.payments) ? s.payments : [];
         payments.push({ amount: paid, date: new Date().toLocaleDateString() });
         const newFees = Math.max(0, current - paid);
@@ -609,34 +540,40 @@
             registration_status: newFees <= 0 ? 'Registered' : 'Pending',
             payments
         }).eq('id', id);
+        toast('Payment recorded.', 'success');
         loadAll();
     };
 
     window.resetOTP = async function(table, id) {
         const otp = generateOTP();
         await supabase.from(table).update({ temp_password: otp, must_change_password: true, password_hash: null }).eq('id', id);
-        alert('New temporary password: ' + otp);
+        toast('New temporary password: ' + otp, 'success', 6000);
         loadAll();
     };
 
     window.deleteItem = async function(table, id) {
-        if (!confirm('Delete this record permanently?')) return;
+        const ok = await confirmDialog('Delete Record', 'Delete this record permanently?', 'Delete');
+        if (!ok) return;
         await supabase.from(table).delete().eq('id', id);
+        toast('Record deleted.', 'success');
         loadAll();
     };
 
     window.postAnnouncement = async function() {
         const title = document.getElementById('annTitle').value.trim();
         const message = document.getElementById('annMessage').value.trim();
-        if (!title || !message) { alert('Enter title and message'); return; }
-        await supabase.from('announcements').insert({ title, message });
+        if (!title || !message) { toast('Enter title and message', 'error'); return; }
+        const { error } = await supabase.from('announcements').insert({ title, message });
+        if (error) { toast(error.message, 'error'); return; }
         document.getElementById('annTitle').value = '';
         document.getElementById('annMessage').value = '';
+        toast('Announcement published.', 'success');
         loadAll();
     };
 
     window.deleteAnn = async function(id) {
         await supabase.from('announcements').delete().eq('id', id);
+        toast('Announcement deleted.', 'success');
         loadAll();
     };
 
@@ -644,18 +581,18 @@
         const oldP = document.getElementById('oldAdminPass').value.trim();
         const newP = document.getElementById('newAdminPass').value.trim();
         const conf = document.getElementById('confirmAdminPass').value.trim();
-        if (newP.length < 6) { alert('New password must be at least 6 characters'); return; }
-        if (newP !== conf) { alert('Passwords do not match'); return; }
+        if (newP.length < 6) { toast('New password must be at least 6 characters', 'error'); return; }
+        if (newP !== conf) { toast('Passwords do not match', 'error'); return; }
 
         const { data } = await supabase.from('portal_settings').select('value').eq('key', 'admin_auth').maybeSingle();
         const currentHash = (data && data.value && data.value.password_hash) || localStorage.getItem('adminPassHash') || await hashPassword('1234');
         const oldHash = await hashPassword(oldP);
-        if (oldHash !== currentHash) { alert('Current admin password is incorrect'); return; }
+        if (oldHash !== currentHash) { toast('Current admin password is incorrect', 'error'); return; }
 
         const newHash = await hashPassword(newP);
         await supabase.from('portal_settings').upsert({ key: 'admin_auth', value: { password_hash: newHash } });
         localStorage.setItem('adminPassHash', newHash);
-        alert('Administrator password updated.');
+        toast('Administrator password updated.', 'success');
         document.getElementById('oldAdminPass').value = '';
         document.getElementById('newAdminPass').value = '';
         document.getElementById('confirmAdminPass').value = '';
