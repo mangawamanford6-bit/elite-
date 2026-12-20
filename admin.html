@@ -61,12 +61,15 @@
                         <input id="studentFees" placeholder="Fees Balance (MWK)" type="number" style="flex:1;">
                         <button class="primary" onclick="addStudent()">Register Student</button>
                     </div>
+                    <p style="font-size:12px;color:var(--muted);margin:4px 0 0;">
+                        Note: Student registration becomes active only after the fees balance is cleared (MWK 0).
+                    </p>
                 </div>
                 <div class="card">
                     <h3>Enrolled Students</h3>
                     <input id="searchStudent" placeholder="Search by name or Reg Number..." oninput="renderStudents()" style="width:100%;margin-bottom:10px;">
                     <table>
-                        <thead><tr><th>Photo</th><th>Reg No</th><th>Name</th><th>Class</th><th>Fees Balance</th><th>Status</th><th>Actions</th></tr></thead>
+                        <thead><tr><th>Photo</th><th>Reg No</th><th>Name</th><th>Class</th><th>Fees Balance</th><th>Registration</th><th>Account Status</th><th>Actions</th></tr></thead>
                         <tbody id="studentList"></tbody>
                     </table>
                 </div>
@@ -123,7 +126,7 @@
                 <div class="card">
                     <h3>Student Fee Accounts</h3>
                     <table>
-                        <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Outstanding</th><th>Actions</th></tr></thead>
+                        <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Outstanding</th><th>Registration</th><th>Actions</th></tr></thead>
                         <tbody id="financeList"></tbody>
                     </table>
                 </div>
@@ -165,7 +168,7 @@
     </div>
 </div>
 
-<!-- Clean Install Modal (No browser alert) -->
+<!-- Install Modal -->
 <div class="modal-overlay" id="installModal">
     <div class="modal-box">
         <h3>Install Elite Schools Portal</h3>
@@ -181,9 +184,7 @@
             <li>Scroll and tap <strong>Add to Home Screen</strong>.</li>
             <li>Tap <strong>Add</strong>.</li>
         </ol>
-        <p style="color:var(--muted);font-size:12px;">
-            Open this link directly in Chrome or Safari — not inside WhatsApp or Facebook in-app browser.
-        </p>
+        <p style="color:var(--muted);font-size:12px;">Open the link directly in Chrome or Safari, not inside WhatsApp/Facebook in-app browser.</p>
         <div class="modal-actions">
             <button class="primary" id="installNativeBtn" style="display:none;" onclick="triggerNativeInstall()">Install Now</button>
             <button class="secondary" onclick="closeInstallModal()">Close</button>
@@ -234,12 +235,6 @@
         document.getElementById('installModal').classList.remove('open');
     };
 
-    const SUBJECTS = [
-        'Mathematics', 'English', 'Biology', 'Chemistry', 'Physics',
-        'History', 'Geography', 'Agriculture', 'Business Studies',
-        'Computer Studies', 'Chichewa', 'Religious Education'
-    ];
-
     let students = [], teachers = [], announcements = [], academics = { term: 'Term 1, 2026', resultsReleased: true };
 
     function isForm34(s) {
@@ -262,6 +257,13 @@
         const vals = Object.values(sg).filter(v => v !== '' && !isNaN(v)).map(Number);
         if (vals.length === 0) return null;
         return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+    }
+
+    function regStatusBadge(s) {
+        const fees = Number(s.fees) || 0;
+        return fees <= 0
+            ? '<span class="badge badge-pass">Registered</span>'
+            : '<span class="badge badge-fail">Pending — Fees</span>';
     }
 
     window.showSection = function(id, btn) {
@@ -296,10 +298,12 @@
     function renderAll() {
         const feesTotal = students.reduce((sum, s) => sum + (Number(s.fees) || 0), 0);
         const graded = students.filter(s => averageMark(s) !== null).length;
+        const registeredCount = students.filter(s => (Number(s.fees) || 0) <= 0).length;
+
         document.getElementById('stats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
+            <div class="stat-card"><div class="stat-title">Registered (Fees Cleared)</div><div class="stat-value">${registeredCount}</div></div>
             <div class="stat-card"><div class="stat-title">Total Teachers</div><div class="stat-value">${teachers.length}</div></div>
-            <div class="stat-card"><div class="stat-title">Graded Students</div><div class="stat-value">${graded}</div></div>
             <div class="stat-card"><div class="stat-title">Fees Outstanding</div><div class="stat-value" style="font-size:18px;">MWK ${feesTotal.toLocaleString()}</div></div>
         `;
 
@@ -352,12 +356,14 @@
                     <td>${s.name}</td>
                     <td>${s.class_name || '-'}</td>
                     <td>${s.fees ? 'MWK ' + Number(s.fees).toLocaleString() : 'Cleared'}</td>
+                    <td>${regStatusBadge(s)}</td>
                     <td>
                         <button class="primary" style="padding:5px 10px;font-size:12px;" onclick="recordPayment(${s.id})">Record Payment</button>
+                        <button class="secondary" onclick="clearFeesAndRegister(${s.id})">Clear Fees &amp; Register</button>
                         <button class="secondary" onclick="setFeeParticulars(${s.id})">Set Particulars</button>
                     </td>
                 </tr>`).join('')
-            : '<tr><td colspan="5" style="color:var(--muted);">No students found.</td></tr>';
+            : '<tr><td colspan="6" style="color:var(--muted);">No students found.</td></tr>';
 
         document.getElementById('annList').innerHTML = announcements.length
             ? announcements.map(a => `
@@ -381,15 +387,35 @@
                     <td>${s.reg_number || '-'}</td>
                     <td>${s.name}</td>
                     <td>${s.class_name || '-'}</td>
-                    <td>${s.fees ? 'MWK ' + Number(s.fees).toLocaleString() : '0'}</td>
+                    <td>${s.fees ? 'MWK ' + Number(s.fees).toLocaleString() : 'Cleared'}</td>
+                    <td>${regStatusBadge(s)}</td>
                     <td>${s.temp_password ? `<span class="badge badge-info">OTP: ${s.temp_password}</span>` : '<span class="badge badge-pass">Password Set</span>'}</td>
                     <td>
                         <button class="secondary" onclick="editStudent(${s.id})">Edit</button>
+                        <button class="secondary" onclick="clearFeesAndRegister(${s.id})">Clear Fees</button>
                         <button class="secondary" onclick="resetOTP('students', ${s.id})">Reset OTP</button>
                         <button class="danger" onclick="deleteItem('students', ${s.id})">Delete</button>
                     </td>
                 </tr>`).join('')
-            : '<tr><td colspan="7" style="color:var(--muted);">No students found.</td></tr>';
+            : '<tr><td colspan="8" style="color:var(--muted);">No students found.</td></tr>';
+    };
+
+    window.clearFeesAndRegister = async function(id) {
+        const s = students.find(x => x.id === id);
+        if (!s) return;
+        if (!confirm(`Clear fees balance for ${s.name} and activate registration?`)) return;
+        const payments = Array.isArray(s.payments) ? s.payments : [];
+        const currentFees = Number(s.fees) || 0;
+        if (currentFees > 0) {
+            payments.push({ amount: currentFees, date: new Date().toLocaleDateString() });
+        }
+        const { error } = await supabase.from('students').update({
+            fees: 0,
+            registration_status: 'Registered',
+            payments
+        }).eq('id', id);
+        if (error) { alert(error.message); return; }
+        loadAll();
     };
 
     window.editStudent = async function(id) {
@@ -399,11 +425,14 @@
         const reg = prompt('Reg Number:', s.reg_number || ''); if (reg === null) return;
         const cls = prompt('Class (Form 1 - Form 4):', s.class_name || 'Form 1'); if (cls === null) return;
         const fees = prompt('Fees Balance (MWK):', s.fees || 0); if (fees === null) return;
+
+        const feesNum = Number(fees) || 0;
         await supabase.from('students').update({
             name: name.trim() || s.name,
             reg_number: reg.trim() || s.reg_number,
             class_name: cls.trim() || s.class_name,
-            fees: Number(fees) || 0
+            fees: feesNum,
+            registration_status: feesNum <= 0 ? 'Registered' : 'Pending'
         }).eq('id', id);
         loadAll();
     };
@@ -446,10 +475,10 @@
             name, reg_number, class_name, fees,
             temp_password: otp, must_change_password: true,
             subject_grades: {}, payments: [], past_results: [], fee_items: [],
-            registration_status: 'Registered'
+            registration_status: fees <= 0 ? 'Registered' : 'Pending'
         });
         if (error) { alert('Error: ' + error.message); return; }
-        alert(`Student registered.\nReg: ${reg_number}\nTemporary Password: ${otp}`);
+        alert(`Student registered.\nReg: ${reg_number}\nTemporary Password: ${otp}\nRegistration: ${fees <= 0 ? 'Registered' : 'Pending until fees cleared'}`);
         document.getElementById('studentName').value = '';
         document.getElementById('studentReg').value = '';
         document.getElementById('studentFees').value = '';
@@ -482,7 +511,12 @@
         if (paid <= 0) return;
         const payments = Array.isArray(s.payments) ? s.payments : [];
         payments.push({ amount: paid, date: new Date().toLocaleDateString() });
-        await supabase.from('students').update({ fees: Math.max(0, current - paid), payments }).eq('id', id);
+        const newFees = Math.max(0, current - paid);
+        await supabase.from('students').update({
+            fees: newFees,
+            registration_status: newFees <= 0 ? 'Registered' : 'Pending',
+            payments
+        }).eq('id', id);
         loadAll();
     };
 

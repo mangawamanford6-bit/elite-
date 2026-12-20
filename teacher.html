@@ -76,9 +76,22 @@
         </div>
 
         <div class="content-area">
-            <!-- DASHBOARD -->
+            <!-- DASHBOARD (with Profile Photo Upload) -->
             <section id="sec-dashboard" class="page-section active">
-                <h2>Dashboard — <span id="teacherName"></span></h2>
+                <div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+                    <div>
+                        <div id="dashAvatarPlaceholder" class="avatar-large-placeholder">T</div>
+                        <img id="dashAvatarImg" class="avatar-large" style="display:none;" alt="Profile Photo">
+                    </div>
+                    <div style="flex:1;min-width:220px;">
+                        <h2 style="margin:0 0 4px;">Dashboard — <span id="teacherName"></span></h2>
+                        <p id="dashSubMeta" style="margin:0 0 10px;color:var(--muted);font-size:13px;"></p>
+                        <input type="file" id="dashAvatarInput" accept="image/*" onchange="uploadAvatar(this)" style="display:none;">
+                        <button class="primary" style="padding:7px 14px;font-size:13px;" onclick="document.getElementById('dashAvatarInput').click()">Upload / Change Photo</button>
+                        <span id="avatarStatus" style="font-size:12px;color:var(--muted);margin-left:8px;"></span>
+                    </div>
+                </div>
+
                 <div class="grid-stats" id="stats"></div>
                 <div class="card">
                     <h3>Class List Overview</h3>
@@ -95,7 +108,7 @@
                 <h2>Profile</h2>
                 <div class="card">
                     <div class="profile-pic-block">
-                        <div id="profileAvatarWrap">
+                        <div>
                             <div id="profileAvatarPlaceholder" class="avatar-large-placeholder">T</div>
                             <img id="profileAvatarImg" class="avatar-large" style="display:none;" alt="Profile Photo">
                         </div>
@@ -104,7 +117,6 @@
                             <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">Upload a clear photo (JPG/PNG). It will be resized automatically.</p>
                             <input type="file" id="avatarInput" accept="image/*" onchange="uploadAvatar(this)" style="display:none;">
                             <button class="primary" onclick="document.getElementById('avatarInput').click()">Upload Photo</button>
-                            <span id="avatarStatus" style="font-size:12px;color:var(--muted);margin-left:8px;"></span>
                         </div>
                     </div>
 
@@ -202,21 +214,19 @@
 <div class="modal-overlay" id="installModal">
     <div class="modal-box">
         <h3>Install Elite Schools Portal</h3>
-        <div id="installModalBody">
-            <p><strong>On Android (Chrome):</strong></p>
-            <ol>
-                <li>Tap the browser menu (three dots).</li>
-                <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-                <li>Confirm <strong>Install</strong>.</li>
-            </ol>
-            <p><strong>On iPhone / iPad (Safari):</strong></p>
-            <ol>
-                <li>Tap the <strong>Share</strong> button at the bottom.</li>
-                <li>Scroll and tap <strong>Add to Home Screen</strong>.</li>
-                <li>Tap <strong>Add</strong>.</li>
-            </ol>
-            <p style="color:var(--muted);font-size:12px;">Open the link directly in Chrome or Safari, not inside WhatsApp/Facebook in-app browser.</p>
-        </div>
+        <p><strong>On Android (Chrome):</strong></p>
+        <ol>
+            <li>Tap the browser menu (three dots).</li>
+            <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+            <li>Confirm <strong>Install</strong>.</li>
+        </ol>
+        <p><strong>On iPhone / iPad (Safari):</strong></p>
+        <ol>
+            <li>Tap the <strong>Share</strong> button at the bottom.</li>
+            <li>Scroll and tap <strong>Add to Home Screen</strong>.</li>
+            <li>Tap <strong>Add</strong>.</li>
+        </ol>
+        <p style="color:var(--muted);font-size:12px;">Open the link directly in Chrome or Safari, not inside WhatsApp/Facebook in-app browser.</p>
         <div class="modal-actions">
             <button class="primary" id="installNativeBtn" style="display:none;" onclick="triggerNativeInstall()">Install Now</button>
             <button class="secondary" onclick="closeInstallModal()">Close</button>
@@ -357,14 +367,18 @@
         const initial = (person.name || 'T').trim().charAt(0).toUpperCase();
         const sideImg = document.getElementById('sidebarAvatarImg');
         const sideInit = document.getElementById('sidebarAvatarInitial');
+        const dashImg = document.getElementById('dashAvatarImg');
+        const dashInit = document.getElementById('dashAvatarPlaceholder');
         const profImg = document.getElementById('profileAvatarImg');
         const profInit = document.getElementById('profileAvatarPlaceholder');
 
         if (person.avatar) {
             sideImg.src = person.avatar; sideImg.style.display = 'block'; sideInit.style.display = 'none';
+            dashImg.src = person.avatar; dashImg.style.display = 'block'; dashInit.style.display = 'none';
             profImg.src = person.avatar; profImg.style.display = 'block'; profInit.style.display = 'none';
         } else {
             sideImg.style.display = 'none'; sideInit.style.display = 'flex'; sideInit.textContent = initial;
+            dashImg.style.display = 'none'; dashInit.style.display = 'flex'; dashInit.textContent = initial;
             profImg.style.display = 'none'; profInit.style.display = 'flex'; profInit.textContent = initial;
         }
     }
@@ -399,7 +413,10 @@
     }
 
     function renderAll() {
-        if (me) renderAvatar(me);
+        if (me) {
+            renderAvatar(me);
+            document.getElementById('dashSubMeta').textContent = `${me.subject || 'Teaching Staff'} • Reg: ${me.reg_number || '-'}`;
+        }
 
         const graded = students.filter(s => averageMark(s) !== null).length;
         document.getElementById('stats').innerHTML = `
