@@ -1,291 +1,314 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Elite Schools - Admin</title>
+    <title>Elite Schools - Administration</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="logo.jpeg">
     <link rel="stylesheet" href="shared.css">
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
-        body { background: var(--bg); display: flex; flex-direction: column; min-height: 100vh; color: var(--text); }
-        .topbar { background: var(--topbar); color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
-        .topbar h2 { font-size: 18px; }
-        .topbar-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-        .topbar-btns button { background: var(--accent); color: #fff; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
-        .container { max-width: 1150px; margin: 24px auto; padding: 0 16px; flex: 1; width: 100%; }
-        .greeting { background: var(--card); padding: 18px 22px; border-radius: 16px; box-shadow: var(--shadow); margin-bottom: 20px; border-left: 6px solid var(--accent); }
-        .greeting h1 { font-size: 22px; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 20px; }
-        .stat-card { background: var(--card); padding: 18px; border-radius: 14px; box-shadow: var(--shadow); border-left: 6px solid #2e7d32; }
-        .stat-card.dark { border-left-color: #0b4d2c; }
-        .stat-card.gold { border-left-color: var(--accent); }
-        .stat-card.lime { border-left-color: #66bb6a; }
-        .stat-title { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
-        .stat-value { font-size: 22px; font-weight: 700; margin-top: 6px; }
-        .card { background: var(--card); padding: 20px; border-radius: 16px; box-shadow: var(--shadow); margin-bottom: 20px; }
-        h3 { margin-bottom: 12px; font-size: 17px; }
-        .form-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-        input, select, textarea { flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; outline: none; min-width: 140px; font-size: 14px; background: var(--input-bg); color: var(--input-text); }
-        button.primary { background: linear-gradient(90deg, #0b4d2c, #2e7d32); color: #fff; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-        button.delete { background: #c62828; color: #fff; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-        th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); font-size: 14px; }
-        th { background: var(--bg); font-size: 12px; text-transform: uppercase; }
-        .empty { text-align: center; opacity: 0.7; padding: 16px; }
-        .footer { background: var(--footer); color: var(--footer-text); padding: 20px; text-align: center; margin-top: 30px; font-size: 13px; }
-        @media (max-width: 600px) { table { display: block; overflow-x: auto; } }
-    </style>
 </head>
 <body>
-    <div class="topbar">
-        <h2>🌿 ELITE SCHOOLS — Admin</h2>
-        <div class="topbar-btns">
-            <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 Dark</button>
-            <button class="notif-btn" onclick="toggleNotif()">🔔 <span class="notif-badge" id="notifCount">0</span></button>
-            <button onclick="toggleSettings()">⚙️ Settings</button>
-            <button onclick="logout()">Logout</button>
-        </div>
-    </div>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="sidebar-brand">ELITE SCHOOLS</div>
+        <button class="nav-item active" onclick="showSection('dashboard', this)">
+            <span class="nav-icon">🏠</span> Dashboard
+        </button>
+        <button class="nav-item" onclick="showSection('students', this)">
+            <span class="nav-icon">🎓</span> Students
+        </button>
+        <button class="nav-item" onclick="showSection('teachers', this)">
+            <span class="nav-icon">👩‍🏫</span> Teachers
+        </button>
+        <button class="nav-item" onclick="showSection('finance', this)">
+            <span class="nav-icon">💰</span> Fees & Invoices
+        </button>
+        <button class="nav-item" onclick="showSection('announcements', this)">
+            <span class="nav-icon">📢</span> Announcements
+        </button>
+    </aside>
 
-    <div class="notif-panel" id="notifPanel">
-        <h3 style="margin-bottom:10px;">🔔 Notifications</h3>
-        <div id="notifList">No notifications yet.</div>
-    </div>
-
-    <div class="container">
-        <div class="greeting">
-            <h1 id="greeting">Good day</h1>
-            <p>Welcome back, <strong>Admin</strong>!</p>
-        </div>
-
-        <div id="settingsCard" class="card" style="display:none; border-left:6px solid var(--accent);">
-            <h3>⚙️ Admin Settings</h3>
-            <p style="font-size:13px;color:var(--text-muted);">Theme is saved automatically. Admin login is fixed as <strong>admin / 1234</strong>.</p>
-        </div>
-
-        <div class="grid" id="stats"></div>
-
-        <div class="card">
-            <h3>Register Student (Generates One-Time Password)</h3>
-            <div class="form-row">
-                <input id="studentName" placeholder="Full Name">
-                <input id="studentReg" placeholder="Reg Number (e.g. ES/2026/001)">
-                <select id="studentClass">
-                    <option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option>
-                </select>
-                <input id="studentFees" placeholder="Fees Balance" type="number">
-                <button class="primary" onclick="addStudent()">+ Register Student</button>
+    <div class="main-area">
+        <div class="topbar">
+            <div class="topbar-title">Administration Panel</div>
+            <div class="topbar-actions">
+                <button class="btn-top" onclick="toggleTheme()">Theme</button>
+                <button class="btn-top" onclick="logout()">Logout</button>
             </div>
         </div>
 
-        <div class="card">
-            <h3>Students</h3>
-            <input id="searchStudent" placeholder="🔍 Search name or Reg Number..." oninput="render()" style="width:100%;padding:10px;margin-bottom:10px;border:1px solid var(--border);border-radius:8px;">
-            <table>
-                <thead><tr><th>Reg No</th><th>Name</th><th>Class</th><th>Fees</th><th>Status</th><th>Action</th></tr></thead>
-                <tbody id="studentList"></tbody>
-            </table>
-        </div>
+        <div class="content-area">
+            <section id="sec-dashboard" class="page-section active">
+                <h2>School Overview</h2>
+                <div class="grid-stats" id="stats"></div>
+            </section>
 
-        <div class="card">
-            <h3>Register Teacher (Generates One-Time Password)</h3>
-            <div class="form-row">
-                <input id="teacherName" placeholder="Full Name">
-                <input id="teacherReg" placeholder="Reg Number (e.g. TR/2026/001)">
-                <input id="teacherSubject" placeholder="Subject">
-                <button class="primary" onclick="addTeacher()">+ Register Teacher</button>
-            </div>
-            <table>
-                <thead><tr><th>Reg No</th><th>Name</th><th>Subject</th><th>Status</th><th>Action</th></tr></thead>
-                <tbody id="teacherList"></tbody>
-            </table>
-        </div>
+            <section id="sec-students" class="page-section">
+                <h2>Students Management</h2>
+                <div class="card">
+                    <h3>Register New Student</h3>
+                    <div class="form-row">
+                        <input id="studentName" placeholder="Full Name" style="flex:1;">
+                        <input id="studentReg" placeholder="Reg Number (e.g. ES/2026/001)" style="flex:1;">
+                        <select id="studentClass">
+                            <option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option>
+                        </select>
+                        <input id="studentFees" placeholder="Fees Balance (MWK)" type="number" style="flex:1;">
+                        <button class="primary" onclick="addStudent()">Register Student</button>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3>Enrolled Students</h3>
+                    <input id="searchStudent" placeholder="Search by name or Reg Number..." oninput="renderStudents()" style="width:100%;margin-bottom:10px;">
+                    <table>
+                        <thead><tr><th>Reg No</th><th>Name</th><th>Class</th><th>Fees Balance</th><th>Account Status</th><th>Actions</th></tr></thead>
+                        <tbody id="studentList"></tbody>
+                    </table>
+                </div>
+            </section>
 
-        <div class="card">
-            <h3>📢 Post Announcement</h3>
-            <div class="form-row"><input id="annTitle" placeholder="Title"></div>
-            <div class="form-row"><textarea id="annMessage" rows="2" placeholder="Message..."></textarea></div>
-            <button class="primary" onclick="postAnnouncement()">Post</button>
-            <div id="annList" style="margin-top:12px;"></div>
+            <section id="sec-teachers" class="page-section">
+                <h2>Teachers Management</h2>
+                <div class="card">
+                    <h3>Register New Teacher</h3>
+                    <div class="form-row">
+                        <input id="teacherName" placeholder="Full Name" style="flex:1;">
+                        <input id="teacherReg" placeholder="Reg Number (e.g. TR/2026/001)" style="flex:1;">
+                        <input id="teacherSubject" placeholder="Subject / Department" style="flex:1;">
+                        <button class="primary" onclick="addTeacher()">Register Teacher</button>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3>Registered Teachers</h3>
+                    <table>
+                        <thead><tr><th>Reg No</th><th>Name</th><th>Subject</th><th>Account Status</th><th>Actions</th></tr></thead>
+                        <tbody id="teacherList"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="sec-finance" class="page-section">
+                <h2>Fees & Invoices</h2>
+                <div class="card">
+                    <h3>Record Fee Payment</h3>
+                    <p style="font-size:13px;color:var(--muted);">Select a student to record a payment and update outstanding balance.</p>
+                    <table>
+                        <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Outstanding Balance</th><th>Action</th></tr></thead>
+                        <tbody id="financeList"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="sec-announcements" class="page-section">
+                <h2>Announcements</h2>
+                <div class="card">
+                    <h3>Post New Announcement</h3>
+                    <div class="form-row"><input id="annTitle" placeholder="Title" style="flex:1;"></div>
+                    <div class="form-row"><textarea id="annMessage" rows="2" placeholder="Message..." style="flex:1;"></textarea></div>
+                    <button class="primary" onclick="postAnnouncement()">Publish Announcement</button>
+                </div>
+                <div class="card">
+                    <h3>Published Announcements</h3>
+                    <div id="annList"></div>
+                </div>
+            </section>
         </div>
     </div>
+</div>
 
-    <div class="footer">
-        About Elite Schools — Contact: 0883807270<br>
-        <span style="font-size:12px; opacity:0.85; display:block; margin-top:6px;">© 2026 Elite Schools. All Rights Reserved.</span>
-    </div>
+<script type="module">
+    import { supabase } from './supabase-config.js';
+    import { generateOTP, requireRole } from './auth-helper.js';
+    import './theme.js';
 
-    <script type="module">
-        import { supabase } from './supabase-config.js';
-        import { generateOTP, requireRole } from './auth-helper.js';
-        import './theme.js';
+    requireRole('admin');
 
-        requireRole('admin');
+    let students = [], teachers = [], announcements = [];
 
-        const hour = new Date().getHours();
-        const greet = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
-        document.getElementById('greeting').textContent = greet + ', Admin!';
+    window.showSection = function(id, btn) {
+        document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+        document.getElementById('sec-' + id).classList.add('active');
+        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+    };
 
-        let students = [], teachers = [], announcements = [];
+    async function loadAll() {
+        const [{ data: sData }, { data: tData }, { data: aData }] = await Promise.all([
+            supabase.from('students').select('*'),
+            supabase.from('teachers').select('*'),
+            supabase.from('announcements').select('*').order('created_at', { ascending: false })
+        ]);
+        students = sData || [];
+        teachers = tData || [];
+        announcements = aData || [];
+        renderAll();
+    }
 
-        async function loadAll() {
-            const [{ data: sData }, { data: tData }, { data: aData }] = await Promise.all([
-                supabase.from('students').select('*'),
-                supabase.from('teachers').select('*'),
-                supabase.from('announcements').select('*').order('created_at', { ascending: false })
-            ]);
-            students = sData || [];
-            teachers = tData || [];
-            announcements = aData || [];
-            render();
-        }
+    function renderAll() {
+        const feesTotal = students.reduce((sum, s) => sum + (Number(s.fees) || 0), 0);
+        document.getElementById('stats').innerHTML = `
+            <div class="stat-card"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
+            <div class="stat-card"><div class="stat-title">Total Teachers</div><div class="stat-value">${teachers.length}</div></div>
+            <div class="stat-card"><div class="stat-title">Total Fees Outstanding</div><div class="stat-value" style="font-size:18px;">MWK ${feesTotal.toLocaleString()}</div></div>
+            <div class="stat-card"><div class="stat-title">Announcements</div><div class="stat-value">${announcements.length}</div></div>
+        `;
 
-        function render() {
-            const feesTotal = students.reduce((sum, s) => sum + (Number(s.fees) || 0), 0);
-            document.getElementById('stats').innerHTML = `
-                <div class="stat-card dark"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
-                <div class="stat-card lime"><div class="stat-title">Total Teachers</div><div class="stat-value">${teachers.length}</div></div>
-                <div class="stat-card gold"><div class="stat-title">Fees Outstanding</div><div class="stat-value" style="font-size:16px;">MWK ${feesTotal.toLocaleString()}</div></div>
-                <div class="stat-card"><div class="stat-title">Announcements</div><div class="stat-value">${announcements.length}</div></div>
-            `;
+        renderStudents();
 
-            const search = (document.getElementById('searchStudent')?.value || '').toLowerCase();
-            const filtered = students.filter(s =>
-                (s.name || '').toLowerCase().includes(search) || (s.reg_number || '').toLowerCase().includes(search)
-            );
-            document.getElementById('studentList').innerHTML = filtered.length
-                ? filtered.map(s => `
-                    <tr>
-                        <td><strong>${s.reg_number || '-'}</strong></td>
-                        <td>${s.name}</td>
-                        <td>${s.class_name || '-'}</td>
-                        <td>${s.fees ? 'MWK ' + Number(s.fees).toLocaleString() : '-'}</td>
-                        <td>${s.temp_password ? `<span style="color:var(--accent);font-weight:bold;">OTP: ${s.temp_password}</span>` : '<span style="color:#2e7d32;">Password Set ✅</span>'}</td>
-                        <td>
-                            <button class="delete" onclick="resetOTP('students', ${s.id})">Reset OTP</button>
-                            <button class="delete" onclick="deleteItem('students', ${s.id})">Delete</button>
-                        </td>
-                    </tr>`).join('')
-                : '<tr><td colspan="6" class="empty">No students found.</td></tr>';
+        document.getElementById('teacherList').innerHTML = teachers.length
+            ? teachers.map(t => `
+                <tr>
+                    <td>${t.reg_number || '-'}</td>
+                    <td>${t.name}</td>
+                    <td>${t.subject || '-'}</td>
+                    <td>${t.temp_password ? `<span class="badge badge-info">OTP: ${t.temp_password}</span>` : '<span class="badge badge-pass">Active</span>'}</td>
+                    <td>
+                        <button class="secondary" onclick="resetOTP('teachers', ${t.id})">Reset OTP</button>
+                        <button class="danger" onclick="deleteItem('teachers', ${t.id})">Delete</button>
+                    </td>
+                </tr>`).join('')
+            : '<tr><td colspan="5" style="color:var(--muted);">No teachers registered yet.</td></tr>';
 
-            document.getElementById('teacherList').innerHTML = teachers.length
-                ? teachers.map(t => `
-                    <tr>
-                        <td><strong>${t.reg_number || '-'}</strong></td>
-                        <td>${t.name}</td>
-                        <td>${t.subject || '-'}</td>
-                        <td>${t.temp_password ? `<span style="color:var(--accent);font-weight:bold;">OTP: ${t.temp_password}</span>` : '<span style="color:#2e7d32;">Password Set ✅</span>'}</td>
-                        <td>
-                            <button class="delete" onclick="resetOTP('teachers', ${t.id})">Reset OTP</button>
-                            <button class="delete" onclick="deleteItem('teachers', ${t.id})">Delete</button>
-                        </td>
-                    </tr>`).join('')
-                : '<tr><td colspan="5" class="empty">No teachers yet.</td></tr>';
+        document.getElementById('financeList').innerHTML = students.length
+            ? students.map(s => `
+                <tr>
+                    <td>${s.reg_number || '-'}</td>
+                    <td>${s.name}</td>
+                    <td>${s.class_name || '-'}</td>
+                    <td>${s.fees ? 'MWK ' + Number(s.fees).toLocaleString() : 'Cleared'}</td>
+                    <td><button class="primary" style="padding:5px 10px;font-size:12px;" onclick="recordPayment(${s.id})">Record Payment</button></td>
+                </tr>`).join('')
+            : '<tr><td colspan="5" style="color:var(--muted);">No students found.</td></tr>';
 
-            document.getElementById('annList').innerHTML = announcements.length
-                ? announcements.map(a => `
-                    <div style="background:var(--bg);padding:10px;border-radius:10px;margin-bottom:8px;">
-                        <strong>${a.title}</strong> <small>${new Date(a.created_at).toLocaleDateString()}</small>
-                        <p style="font-size:14px;margin-top:4px;">${a.message}</p>
-                        <button class="delete" style="margin-top:6px;" onclick="deleteAnn(${a.id})">Delete</button>
-                    </div>`).join('')
-                : '<p style="opacity:0.7;">No announcements yet.</p>';
+        document.getElementById('annList').innerHTML = announcements.length
+            ? announcements.map(a => `
+                <div style="border-bottom:1px solid var(--border);padding:10px 0;">
+                    <strong>${a.title}</strong> <small style="color:var(--muted);">(${new Date(a.created_at).toLocaleDateString()})</small>
+                    <p style="margin:4px 0;font-size:14px;">${a.message}</p>
+                    <button class="danger" onclick="deleteAnn(${a.id})">Delete</button>
+                </div>`).join('')
+            : '<p style="color:var(--muted);">No announcements yet.</p>';
+    }
 
-            document.getElementById('notifCount').textContent = announcements.length;
-            document.getElementById('notifList').innerHTML = announcements.length
-                ? announcements.slice(0, 5).map(a => `<div class="notif-item"><strong>${a.title}</strong><br><small>${a.message}</small></div>`).join('')
-                : 'No notifications yet.';
-        }
+    window.renderStudents = function() {
+        const q = (document.getElementById('searchStudent')?.value || '').toLowerCase();
+        const filtered = students.filter(s =>
+            (s.name || '').toLowerCase().includes(q) || (s.reg_number || '').toLowerCase().includes(q)
+        );
+        document.getElementById('studentList').innerHTML = filtered.length
+            ? filtered.map(s => `
+                <tr>
+                    <td>${s.reg_number || '-'}</td>
+                    <td>${s.name}</td>
+                    <td>${s.class_name || '-'}</td>
+                    <td>${s.fees ? 'MWK ' + Number(s.fees).toLocaleString() : '0'}</td>
+                    <td>${s.temp_password ? `<span class="badge badge-info">OTP: ${s.temp_password}</span>` : '<span class="badge badge-pass">Password Set</span>'}</td>
+                    <td>
+                        <button class="secondary" onclick="resetOTP('students', ${s.id})">Reset OTP</button>
+                        <button class="danger" onclick="deleteItem('students', ${s.id})">Delete</button>
+                    </td>
+                </tr>`).join('')
+            : '<tr><td colspan="6" style="color:var(--muted);">No students found.</td></tr>';
+    };
 
-        window.toggleNotif = function() {
-            const p = document.getElementById('notifPanel');
-            p.style.display = p.style.display === 'block' ? 'none' : 'block';
-        };
+    window.addStudent = async function() {
+        const name = document.getElementById('studentName').value.trim();
+        const reg_number = document.getElementById('studentReg').value.trim();
+        const class_name = document.getElementById('studentClass').value;
+        const fees = Number(document.getElementById('studentFees').value) || 0;
+        if (!name || !reg_number) { alert('Enter name and Reg Number'); return; }
 
-        window.toggleSettings = function() {
-            const c = document.getElementById('settingsCard');
-            c.style.display = c.style.display === 'none' ? 'block' : 'none';
-        };
+        const otp = generateOTP();
+        const { error } = await supabase.from('students').insert({
+            name, reg_number, class_name, fees,
+            temp_password: otp, must_change_password: true,
+            subject_grades: {}, payments: [], past_results: [], fee_items: [],
+            registration_status: 'Registered'
+        });
+        if (error) { alert('Error: ' + error.message); return; }
 
-        window.addStudent = async function() {
-            const name = document.getElementById('studentName').value.trim();
-            const reg_number = document.getElementById('studentReg').value.trim();
-            const class_name = document.getElementById('studentClass').value;
-            const fees = Number(document.getElementById('studentFees').value) || 0;
-            if (!name || !reg_number) { alert('Enter name and Reg Number'); return; }
-
-            const otp = generateOTP();
-            const { error } = await supabase.from('students').insert({
-                name, reg_number, class_name, fees,
-                temp_password: otp, must_change_password: true,
-                subject_grades: {}, payments: []
-            });
-            if (error) { alert('Error: ' + error.message); return; }
-
-            alert(`Student registered!\n\nReg Number: ${reg_number}\nOne-Time Password: ${otp}`);
-            document.getElementById('studentName').value = '';
-            document.getElementById('studentReg').value = '';
-            document.getElementById('studentFees').value = '';
-            loadAll();
-        };
-
-        window.addTeacher = async function() {
-            const name = document.getElementById('teacherName').value.trim();
-            const reg_number = document.getElementById('teacherReg').value.trim();
-            const subject = document.getElementById('teacherSubject').value.trim();
-            if (!name || !reg_number) { alert('Enter name and Reg Number'); return; }
-
-            const otp = generateOTP();
-            const { error } = await supabase.from('teachers').insert({
-                name, reg_number, subject, temp_password: otp, must_change_password: true
-            });
-            if (error) { alert('Error: ' + error.message); return; }
-
-            alert(`Teacher registered!\n\nReg Number: ${reg_number}\nOne-Time Password: ${otp}`);
-            document.getElementById('teacherName').value = '';
-            document.getElementById('teacherReg').value = '';
-            document.getElementById('teacherSubject').value = '';
-            loadAll();
-        };
-
-        window.resetOTP = async function(table, id) {
-            const otp = generateOTP();
-            await supabase.from(table).update({ temp_password: otp, must_change_password: true, password_hash: null }).eq('id', id);
-            alert('New One-Time Password: ' + otp);
-            loadAll();
-        };
-
-        window.deleteItem = async function(table, id) {
-            if (!confirm('Delete this record?')) return;
-            await supabase.from(table).delete().eq('id', id);
-            loadAll();
-        };
-
-        window.postAnnouncement = async function() {
-            const title = document.getElementById('annTitle').value.trim();
-            const message = document.getElementById('annMessage').value.trim();
-            if (!title || !message) { alert('Fill both fields'); return; }
-            const { error } = await supabase.from('announcements').insert({ title, message });
-            if (error) { alert('Error posting: ' + error.message); return; }
-            document.getElementById('annTitle').value = '';
-            document.getElementById('annMessage').value = '';
-            loadAll();
-        };
-
-        window.deleteAnn = async function(id) {
-            await supabase.from('announcements').delete().eq('id', id);
-            loadAll();
-        };
-
-        window.logout = function() {
-            localStorage.removeItem('loggedInUser');
-            localStorage.removeItem('loggedInRole');
-            localStorage.removeItem('loggedInId');
-            localStorage.removeItem('loggedInReg');
-            window.location.href = 'index.html';
-        };
-
+        alert(`Student registered.\n\nReg Number: ${reg_number}\nTemporary Password: ${otp}`);
+        document.getElementById('studentName').value = '';
+        document.getElementById('studentReg').value = '';
+        document.getElementById('studentFees').value = '';
         loadAll();
-    </script>
+    };
+
+    window.addTeacher = async function() {
+        const name = document.getElementById('teacherName').value.trim();
+        const reg_number = document.getElementById('teacherReg').value.trim();
+        const subject = document.getElementById('teacherSubject').value.trim();
+        if (!name || !reg_number) { alert('Enter name and Reg Number'); return; }
+
+        const otp = generateOTP();
+        const { error } = await supabase.from('teachers').insert({
+            name, reg_number, subject, temp_password: otp, must_change_password: true
+        });
+        if (error) { alert('Error: ' + error.message); return; }
+
+        alert(`Teacher registered.\n\nReg Number: ${reg_number}\nTemporary Password: ${otp}`);
+        document.getElementById('teacherName').value = '';
+        document.getElementById('teacherReg').value = '';
+        document.getElementById('teacherSubject').value = '';
+        loadAll();
+    };
+
+    window.recordPayment = async function(id) {
+        const s = students.find(x => x.id === id);
+        const current = Number(s.fees) || 0;
+        const amt = prompt(`Record payment for ${s.name}\nOutstanding: MWK ${current.toLocaleString()}\n\nEnter amount paid:`);
+        if (amt === null || amt.trim() === '' || isNaN(amt)) return;
+        const paid = Number(amt);
+        if (paid <= 0) return;
+
+        const payments = Array.isArray(s.payments) ? s.payments : [];
+        payments.push({ amount: paid, date: new Date().toLocaleDateString() });
+
+        await supabase.from('students').update({
+            fees: Math.max(0, current - paid),
+            payments
+        }).eq('id', id);
+        alert('Payment recorded.');
+        loadAll();
+    };
+
+    window.resetOTP = async function(table, id) {
+        const otp = generateOTP();
+        await supabase.from(table).update({ temp_password: otp, must_change_password: true, password_hash: null }).eq('id', id);
+        alert('New temporary password: ' + otp);
+        loadAll();
+    };
+
+    window.deleteItem = async function(table, id) {
+        if (!confirm('Delete this record permanently?')) return;
+        await supabase.from(table).delete().eq('id', id);
+        loadAll();
+    };
+
+    window.postAnnouncement = async function() {
+        const title = document.getElementById('annTitle').value.trim();
+        const message = document.getElementById('annMessage').value.trim();
+        if (!title || !message) { alert('Enter title and message'); return; }
+        const { error } = await supabase.from('announcements').insert({ title, message });
+        if (error) { alert('Error: ' + error.message); return; }
+        document.getElementById('annTitle').value = '';
+        document.getElementById('annMessage').value = '';
+        loadAll();
+    };
+
+    window.deleteAnn = async function(id) {
+        await supabase.from('announcements').delete().eq('id', id);
+        loadAll();
+    };
+
+    window.logout = function() {
+        localStorage.removeItem('loggedInUser');
+        localStorage.removeItem('loggedInRole');
+        localStorage.removeItem('loggedInId');
+        localStorage.removeItem('loggedInReg');
+        window.location.href = 'index.html';
+    };
+
+    loadAll();
+</script>
 </body>
 </html>
