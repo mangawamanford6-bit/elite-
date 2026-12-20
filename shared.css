@@ -47,7 +47,7 @@ body {
 .app-shell { display: flex; min-height: 100vh; }
 
 .sidebar {
-  width: 245px;
+  width: 250px;
   background: var(--sidebar-bg);
   border-right: 1px solid var(--border);
   padding: 14px 10px;
@@ -58,13 +58,40 @@ body {
 }
 
 .sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: 15px;
   font-weight: 800;
   color: var(--primary);
-  padding: 8px 12px 16px;
+  padding: 6px 10px 14px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 8px;
   letter-spacing: 0.4px;
+}
+
+.avatar-small {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  flex-shrink: 0;
+}
+
+.avatar-initial {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 15px;
+  flex-shrink: 0;
 }
 
 .nav-item {
@@ -234,30 +261,66 @@ th { background: var(--bg); color: var(--muted); font-size: 12px; text-transform
   margin-top: auto;
 }
 
-.install-banner {
-  display: none;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--primary);
-  padding: 10px 16px;
-  margin: 14px 24px 0;
-  border-radius: 8px;
+/* Profile photo block */
+.profile-pic-block {
+  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 13px;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
 }
 
-.install-banner button {
+.avatar-large {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--border);
+  background: var(--bg);
+}
+
+.avatar-large-placeholder {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
   background: var(--primary);
   color: #fff;
-  border: none;
-  padding: 6px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  font-weight: 700;
+  border: 3px solid var(--border);
 }
+
+/* Install modal */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  z-index: 2000;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-overlay.open { display: flex; }
+
+.modal-box {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  max-width: 420px;
+  width: 100%;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+}
+
+.modal-box h3 { margin-top: 0; color: var(--primary); }
+.modal-box p, .modal-box li { font-size: 14px; line-height: 1.5; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
 @media (max-width: 800px) {
   .app-shell { flex-direction: column; }

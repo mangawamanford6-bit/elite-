@@ -1,25 +1,27 @@
 {
+  "id": "/",
   "name": "Elite Schools Portal",
   "short_name": "Elite Schools",
   "description": "Student, Teacher and Administration Portal for Elite Schools",
   "start_url": "/index.html",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#f4f6f8",
   "theme_color": "#14532d",
   "icons": [
     {
-      "src": "logo.jpeg",
+      "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "logo.jpeg",
+      "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Generate PWA Icons - Elite Schools</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 30px; background: #f4f6f8; text-align: center; }
+    button { background: #14532d; color: #fff; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600; }
+    .row { display: flex; justify-content: center; gap: 30px; margin-top: 20px; }
+    canvas { border: 1px solid #ccc; background: #fff; }
+  </style>
+</head>
+<body>
+  <h2>Elite Schools PWA Icon Generator</h2>
+  <p>Click the button below to generate and download <strong>icon-192.png</strong> and <strong>icon-512.png</strong>.</p>
+  <button onclick="generate()">Download Icons</button>
+  <div class="row">
+    <div>
+      <p>192 × 192</p>
+      <canvas id="c192" width="192" height="192"></canvas>
+    </div>
+    <div>
+      <p>512 × 512</p>
+      <canvas id="c512" width="512" height="512"></canvas>
+    </div>
+  </div>
+
+  <script>
+    const img = new Image();
+    img.src = 'logo.jpeg';
+
+    img.onload = () => {
+      drawIcon('c192', 192, img);
+      drawIcon('c512', 512, img);
+    };
+
+    img.onerror = () => {
+      alert('Could not load logo.jpeg. Make sure this file is in the same folder as logo.jpeg.');
+    };
+
+    function drawIcon(canvasId, size, image) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+
+      const pad = size * 0.08;
+      const maxW = size - pad * 2;
+      const maxH = size - pad * 2;
+      const ratio = Math.min(maxW / image.width, maxH / image.height);
+      const w = image.width * ratio;
+      const h = image.height * ratio;
+      const x = (size - w) / 2;
+      const y = (size - h) / 2;
+
+      ctx.drawImage(image, x, y, w, h);
+    }
+
+    function downloadCanvas(canvasId, filename) {
+      const canvas = document.getElementById(canvasId);
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function generate() {
+      if (!img.complete || img.naturalWidth === 0) {
+        alert('Logo still loading, wait a second and try again.');
+        return;
+      }
+      downloadCanvas('c192', 'icon-192.png');
+      setTimeout(() => downloadCanvas('c512', 'icon-512.png'), 400);
+    }
+  </script>
+</body>
+</html>

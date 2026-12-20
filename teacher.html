@@ -8,8 +8,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Elite Schools">
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="logo.jpeg">
-    <link rel="icon" href="logo.jpeg">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="icon" href="icon-192.png">
     <link rel="stylesheet" href="shared.css">
     <style>
         .subject-grid {
@@ -33,9 +33,16 @@
 <body>
 <div class="app-shell">
     <aside class="sidebar">
-        <div class="sidebar-brand">ELITE SCHOOLS</div>
+        <div class="sidebar-brand">
+            <img id="sidebarAvatarImg" class="avatar-small" src="icon-192.png" alt="Profile" style="display:none;">
+            <div id="sidebarAvatarInitial" class="avatar-initial">T</div>
+            <span>ELITE SCHOOLS</span>
+        </div>
         <button class="nav-item active" onclick="showSection('dashboard', this)">
             <span class="nav-icon">🏠</span> Dashboard
+        </button>
+        <button class="nav-item" onclick="showSection('profile', this)">
+            <span class="nav-icon">👤</span> Profile
         </button>
         <button class="nav-item" onclick="showSection('grading', this)">
             <span class="nav-icon">📝</span> Grade Entry
@@ -57,7 +64,7 @@
             <div class="topbar-title">Teacher Portal</div>
             <div class="topbar-actions">
                 <button class="btn-top" onclick="toggleTheme()">Theme</button>
-                <button class="btn-top" id="pwaInstallBtn" style="display:none;" onclick="installApp()">Install App</button>
+                <button class="btn-top" id="pwaInstallBtn" onclick="installApp()">Install App</button>
                 <button class="btn-top" onclick="toggleNotif()">Announcements <span class="notif-dot" id="notifCount">0</span></button>
                 <button class="btn-top" onclick="logout()">Logout</button>
             </div>
@@ -80,6 +87,48 @@
                         <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Average</th></tr></thead>
                         <tbody id="studentList"></tbody>
                     </table>
+                </div>
+            </section>
+
+            <!-- PROFILE -->
+            <section id="sec-profile" class="page-section">
+                <h2>Profile</h2>
+                <div class="card">
+                    <div class="profile-pic-block">
+                        <div id="profileAvatarWrap">
+                            <div id="profileAvatarPlaceholder" class="avatar-large-placeholder">T</div>
+                            <img id="profileAvatarImg" class="avatar-large" style="display:none;" alt="Profile Photo">
+                        </div>
+                        <div>
+                            <h3 style="margin:0 0 6px;">Profile Photo</h3>
+                            <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">Upload a clear photo (JPG/PNG). It will be resized automatically.</p>
+                            <input type="file" id="avatarInput" accept="image/*" onchange="uploadAvatar(this)" style="display:none;">
+                            <button class="primary" onclick="document.getElementById('avatarInput').click()">Upload Photo</button>
+                            <span id="avatarStatus" style="font-size:12px;color:var(--muted);margin-left:8px;"></span>
+                        </div>
+                    </div>
+
+                    <table>
+                        <tr><td style="width:220px;color:var(--muted);">Full Name</td><td id="profName">-</td></tr>
+                        <tr><td style="color:var(--muted);">Registration Number</td><td id="profReg">-</td></tr>
+                        <tr><td style="color:var(--muted);">Subject / Department</td><td id="profSubject">-</td></tr>
+                        <tr><td style="color:var(--muted);">Role</td><td>Teaching Staff</td></tr>
+                    </table>
+
+                    <h3 style="margin-top:20px;">Update Personal Information</h3>
+                    <div class="form-row">
+                        <input id="profPhone" placeholder="Phone Number" style="flex:1;">
+                        <input id="profEmail" placeholder="Email Address" style="flex:1;">
+                    </div>
+                    <div class="form-row">
+                        <input id="profQualification" placeholder="Qualification (e.g. BEd, BSc)" style="flex:1;">
+                        <input id="profDepartment" placeholder="Department / Additional Subjects" style="flex:1;">
+                    </div>
+                    <div class="form-row">
+                        <textarea id="profBio" rows="2" placeholder="Short professional bio" style="flex:1;"></textarea>
+                    </div>
+                    <button class="primary" onclick="saveProfile()">Save Profile Changes</button>
+                    <span id="profileSaveStatus" style="font-size:12px;color:var(--muted);margin-left:8px;"></span>
                 </div>
             </section>
 
@@ -107,12 +156,12 @@
                 </div>
             </section>
 
-            <!-- ARCHIVE RESULTS -->
+            <!-- ARCHIVE -->
             <section id="sec-archive" class="page-section">
                 <h2>Archive Current Results to Past History</h2>
                 <div class="card">
                     <p style="color:var(--muted);font-size:14px;">
-                        This saves each student's current term grades into their Past Academic History record (visible on the student portal).
+                        Saves each student's current term grades into their Past Academic History record.
                     </p>
                     <div class="form-row" style="margin-top:12px;">
                         <input id="archiveTerm" placeholder="Term label (e.g. Term 1, 2026)" style="flex:1;">
@@ -149,6 +198,32 @@
     </div>
 </div>
 
+<!-- Install Modal -->
+<div class="modal-overlay" id="installModal">
+    <div class="modal-box">
+        <h3>Install Elite Schools Portal</h3>
+        <div id="installModalBody">
+            <p><strong>On Android (Chrome):</strong></p>
+            <ol>
+                <li>Tap the browser menu (three dots).</li>
+                <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+                <li>Confirm <strong>Install</strong>.</li>
+            </ol>
+            <p><strong>On iPhone / iPad (Safari):</strong></p>
+            <ol>
+                <li>Tap the <strong>Share</strong> button at the bottom.</li>
+                <li>Scroll and tap <strong>Add to Home Screen</strong>.</li>
+                <li>Tap <strong>Add</strong>.</li>
+            </ol>
+            <p style="color:var(--muted);font-size:12px;">Open the link directly in Chrome or Safari, not inside WhatsApp/Facebook in-app browser.</p>
+        </div>
+        <div class="modal-actions">
+            <button class="primary" id="installNativeBtn" style="display:none;" onclick="triggerNativeInstall()">Install Now</button>
+            <button class="secondary" onclick="closeInstallModal()">Close</button>
+        </div>
+    </div>
+</div>
+
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { requireRole, hashPassword } from './auth-helper.js';
@@ -160,18 +235,34 @@
 
     let deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', e => {
-        e.preventDefault(); deferredPrompt = e;
-        const b = document.getElementById('pwaInstallBtn');
-        if (b) b.style.display = 'inline-block';
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('installNativeBtn').style.display = 'inline-block';
     });
-    window.installApp = async function() {
+
+    window.installApp = function() {
         if (deferredPrompt) {
             deferredPrompt.prompt();
-            await deferredPrompt.userChoice;
-            deferredPrompt = null;
+            deferredPrompt.userChoice.then(() => {
+                deferredPrompt = null;
+                document.getElementById('installNativeBtn').style.display = 'none';
+            });
         } else {
-            alert('On iPhone: tap Share → Add to Home Screen.\nOn Android: tap browser menu → Install app / Add to Home screen.');
+            document.getElementById('installModal').classList.add('open');
         }
+    };
+
+    window.triggerNativeInstall = async function() {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        document.getElementById('installNativeBtn').style.display = 'none';
+        closeInstallModal();
+    };
+
+    window.closeInstallModal = function() {
+        document.getElementById('installModal').classList.remove('open');
     };
 
     const user = localStorage.getItem('loggedInUser');
@@ -220,6 +311,81 @@
         p.style.display = p.style.display === 'block' ? 'none' : 'block';
     };
 
+    function resizeImage(file, maxSize = 240) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('Could not read file'));
+            reader.onload = e => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let w = img.width, h = img.height;
+                    if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
+                    else { w = Math.round(w * maxSize / h); h = maxSize; }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', 0.78));
+                };
+                img.onerror = () => reject(new Error('Invalid image'));
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    window.uploadAvatar = async function(input) {
+        if (!me) return;
+        const file = input.files[0];
+        if (!file) return;
+        const status = document.getElementById('avatarStatus');
+        status.textContent = 'Uploading...';
+        try {
+            const dataUrl = await resizeImage(file, 240);
+            const { error } = await supabase.from('teachers').update({ avatar: dataUrl }).eq('id', me.id);
+            if (error) throw error;
+            me.avatar = dataUrl;
+            status.textContent = 'Photo updated.';
+            renderAvatar(me);
+        } catch (err) {
+            status.textContent = 'Failed: ' + err.message;
+        }
+    };
+
+    function renderAvatar(person) {
+        const initial = (person.name || 'T').trim().charAt(0).toUpperCase();
+        const sideImg = document.getElementById('sidebarAvatarImg');
+        const sideInit = document.getElementById('sidebarAvatarInitial');
+        const profImg = document.getElementById('profileAvatarImg');
+        const profInit = document.getElementById('profileAvatarPlaceholder');
+
+        if (person.avatar) {
+            sideImg.src = person.avatar; sideImg.style.display = 'block'; sideInit.style.display = 'none';
+            profImg.src = person.avatar; profImg.style.display = 'block'; profInit.style.display = 'none';
+        } else {
+            sideImg.style.display = 'none'; sideInit.style.display = 'flex'; sideInit.textContent = initial;
+            profImg.style.display = 'none'; profInit.style.display = 'flex'; profInit.textContent = initial;
+        }
+    }
+
+    window.saveProfile = async function() {
+        if (!me) return;
+        const info = {
+            phone: document.getElementById('profPhone').value.trim(),
+            email: document.getElementById('profEmail').value.trim(),
+            qualification: document.getElementById('profQualification').value.trim(),
+            department: document.getElementById('profDepartment').value.trim(),
+            bio: document.getElementById('profBio').value.trim()
+        };
+        const status = document.getElementById('profileSaveStatus');
+        status.textContent = 'Saving...';
+        const { error } = await supabase.from('teachers').update({ profile_info: info }).eq('id', me.id);
+        if (error) { status.textContent = 'Error: ' + error.message; return; }
+        me.profile_info = info;
+        status.textContent = 'Saved.';
+    };
+
     async function loadAll() {
         const [{ data: sData }, { data: aData }, { data: tData }] = await Promise.all([
             supabase.from('students').select('*'),
@@ -233,6 +399,8 @@
     }
 
     function renderAll() {
+        if (me) renderAvatar(me);
+
         const graded = students.filter(s => averageMark(s) !== null).length;
         document.getElementById('stats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
@@ -254,6 +422,18 @@
         document.getElementById('annList').innerHTML = annHtml;
         document.getElementById('notifCount').textContent = announcements.length;
         document.getElementById('notifList').innerHTML = annHtml;
+
+        if (me) {
+            document.getElementById('profName').textContent = me.name;
+            document.getElementById('profReg').textContent = me.reg_number || '-';
+            document.getElementById('profSubject').textContent = me.subject || '-';
+            const info = me.profile_info || {};
+            document.getElementById('profPhone').value = info.phone || '';
+            document.getElementById('profEmail').value = info.email || '';
+            document.getElementById('profQualification').value = info.qualification || '';
+            document.getElementById('profDepartment').value = info.department || '';
+            document.getElementById('profBio').value = info.bio || '';
+        }
 
         renderStudents();
     }

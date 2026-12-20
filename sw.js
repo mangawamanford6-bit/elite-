@@ -1,4 +1,4 @@
-const CACHE = 'elite-schools-v1';
+const CACHE = 'elite-schools-v2';
 const ASSETS = [
   './index.html',
   './admin.html',
@@ -10,11 +10,19 @@ const ASSETS = [
   './auth-helper.js',
   './supabase-config.js',
   './manifest.json',
-  './logo.jpeg'
+  './logo.jpeg',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE).then(async cache => {
+      for (const asset of ASSETS) {
+        try { await cache.add(asset); } catch (_) {}
+      }
+    }).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
