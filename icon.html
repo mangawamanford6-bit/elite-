@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Generate PWA Icons - Elite Schools</title>
+  <title>Elite Schools Icon Generator</title>
   <style>
-    body { font-family: Arial, sans-serif; padding: 30px; background: #f4f6f8; text-align: center; }
-    button { background: #14532d; color: #fff; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600; }
+    body { font-family: Arial, sans-serif; padding: 30px; background: #f5f3eb; text-align: center; color: #20342b; }
+    button { background: #195740; color: #fff; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
     .row { display: flex; justify-content: center; gap: 30px; margin-top: 20px; }
-    canvas { border: 1px solid #ccc; background: #fff; }
+    canvas { border: 1px solid #e2e4d9; background: #fffefa; }
   </style>
 </head>
 <body>
   <h2>Elite Schools PWA Icon Generator</h2>
-  <p>Click the button below to generate and download <strong>icon-192.png</strong> and <strong>icon-512.png</strong>.</p>
-  <button onclick="generate()">Download Icons</button>
+  <p>Download square app icons built from the Elite Schools mark.</p>
+  <button onclick="generate()">Download PNG icons</button>
   <div class="row">
     <div>
       <p>192 × 192</p>
@@ -26,7 +26,7 @@
 
   <script>
     const img = new Image();
-    img.src = 'logo.jpeg';
+    img.src = 'school-mark.svg';
 
     img.onload = () => {
       drawIcon('c192', 192, img);
@@ -34,7 +34,7 @@
     };
 
     img.onerror = () => {
-      alert('Could not load logo.jpeg. Make sure this file is in the same folder as logo.jpeg.');
+      alert('Could not load school-mark.svg. Make sure the file is in the same folder as this page.');
     };
 
     function drawIcon(canvasId, size, image) {

@@ -3,14 +3,14 @@
 <head>
     <title>Elite Schools - Teacher Portal</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#14532d">
+    <meta name="theme-color" content="#173d31">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Elite Schools">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="logo.jpeg">
-    <link rel="icon" href="logo.jpeg">
+    <link rel="icon" href="school-mark.svg" type="image/svg+xml">
     <link rel="stylesheet" href="shared.css">
     <style>
         .subject-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 12px; }
@@ -182,6 +182,7 @@
     import { supabase } from './supabase-config.js';
     import { requireRole, hashPassword } from './auth-helper.js';
     import './theme.js';
+    import './icons.js';
     import { installApp, initOfflineBanner, toast, confirmDialog } from './ui.js';
 
     requireRole('teacher');

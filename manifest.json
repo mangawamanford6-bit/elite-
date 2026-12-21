@@ -8,14 +8,14 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#f4f6f8",
-  "theme_color": "#14532d",
+  "background_color": "#f5f3eb",
+  "theme_color": "#173d31",
   "icons": [
-    { "src": "logo.jpeg", "type": "image/jpeg", "purpose": "any" }
+    { "src": "school-mark.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" }
   ],
   "shortcuts": [
-    { "name": "Admin Panel", "url": "/admin.html", "icons": [{ "src": "logo.jpeg", "type": "image/jpeg" }] },
-    { "name": "Teacher Portal", "url": "/teacher.html", "icons": [{ "src": "logo.jpeg", "type": "image/jpeg" }] },
-    { "name": "Student Portal", "url": "/student.html", "icons": [{ "src": "logo.jpeg", "type": "image/jpeg" }] }
+    { "name": "Admin Panel", "url": "/admin.html", "icons": [{ "src": "school-mark.svg", "type": "image/svg+xml", "sizes": "any" }] },
+    { "name": "Teacher Portal", "url": "/teacher.html", "icons": [{ "src": "school-mark.svg", "type": "image/svg+xml", "sizes": "any" }] },
+    { "name": "Student Portal", "url": "/student.html", "icons": [{ "src": "school-mark.svg", "type": "image/svg+xml", "sizes": "any" }] }
   ]
 }

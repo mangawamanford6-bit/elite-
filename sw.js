@@ -1,8 +1,8 @@
-const CACHE = 'elite-schools-v10';
+const CACHE = 'elite-schools-v11';
 const APP_SHELL = [
   './', './index.html', './admin.html', './teacher.html', './student.html',
-  './404.html', './shared.css', './ui.js', './theme.js', './auth-helper.js',
-  './supabase-config.js', './manifest.json', './logo.jpeg'
+  './404.html', './shared.css', './ui.js', './theme.js', './icons.js', './auth-helper.js',
+  './supabase-config.js', './manifest.json', './logo.jpeg', './school-mark.svg'
 ];
 
 self.addEventListener('install', event => {
