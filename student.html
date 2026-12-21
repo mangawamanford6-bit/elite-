@@ -53,7 +53,7 @@
         </div>
         <button class="nav-item active" onclick="showSection('dashboard', this)"><span class="nav-icon">🏠</span> Dashboard</button>
         <button class="nav-item" onclick="showSection('profile', this)"><span class="nav-icon">👤</span> Profile</button>
-        <button class="nav-item" onclick="showSection('registration', this)"><span class="nav-icon">📄</span> Registration</button>
+        <button class="nav-item" id="nav-registration" onclick="showSection('registration', this)"><span class="nav-icon">📄</span> Registration</button>
         <button class="nav-item" id="nav-subjects" onclick="showSection('subjects', this)"><span class="nav-icon">📖</span> My Subjects</button>
         <button class="nav-item" onclick="showSection('invoices', this)"><span class="nav-icon">🧾</span> My Invoices</button>
         <button class="nav-item" id="nav-results" onclick="showSection('results', this)"><span class="nav-icon">🕒</span> My Released Results</button>
@@ -144,7 +144,7 @@
                         <p style="margin:6px 0 0;color:var(--muted);">Select your subjects for the term. Form 3 and Form 4 students should confirm their subject choices carefully.</p>
                     </div>
                     <div id="regPendingBox" style="display:none; padding:14px; background:#fff7e6; border:1px solid #ead29a; color:#73551d; border-radius:8px; margin-bottom:14px; font-size:14px;">
-                        <strong>Term registration pending for <span id="regPendingTerm"></span>:</strong> Your request has been submitted. Full registration will be activated after the school clears your fees and approves your request.
+                        <strong>Term registration pending for <span id="regPendingTerm"></span>:</strong> Your request is waiting for fee clearance. Registration will activate automatically once the school clears your balance.
                         <div id="termRegistrationFeeBalance" style="margin-top:6px;"></div>
                     </div>
                     <div id="termSubjectChooser" style="display:none;">
@@ -435,6 +435,7 @@
         }
         me.profile_info = profileInfo;
         renderTermRegistration();
+        renderRegistrationStatus();
         toast(existingRegistration
             ? `Subject choices updated for ${term}.`
             : `Registration request submitted for ${term}.`, 'success');
@@ -459,11 +460,41 @@
         renderAll();
     }
 
-    function renderTermRegistration() {
+    let registrationRefreshInProgress = false;
+    async function refreshRegistrationStatus() {
+        if (registrationRefreshInProgress || !me || document.hidden) return;
+        registrationRefreshInProgress = true;
+        try {
+            const { data, error } = await supabase.from('students').select('*').eq('id', me.id).maybeSingle();
+            if (error) {
+                toast('Could not refresh registration status: ' + error.message, 'error');
+                return;
+            }
+            if (!data) return;
+            me = data;
+            const studentIndex = students.findIndex(student => student.id === data.id);
+            if (studentIndex >= 0) students[studentIndex] = data;
+            renderTermRegistration(true);
+            renderRegistrationStatus();
+        } finally {
+            registrationRefreshInProgress = false;
+        }
+    }
+
+    window.addEventListener('focus', refreshRegistrationStatus);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshRegistrationStatus();
+    });
+    window.setInterval(refreshRegistrationStatus, 15000);
+
+    function renderTermRegistration(preserveChoices = false) {
         if (!me) return;
         const term = academics.term || 'Term 1, 2026';
         const registration = getTermRegistration(me, term);
         const fees = Number(me.fees) || 0;
+        const currentChoices = preserveChoices
+            ? Array.from(document.querySelectorAll('#termSubjectOptions input:checked')).map(input => input.value)
+            : null;
         const selectedSubjects = registration && Array.isArray(registration.subjects)
             ? registration.subjects
             : [];
@@ -487,9 +518,27 @@
             isPending ? 'Update Subject Choices' : 'Submit Term Registration';
         document.getElementById('termRegistrationFeeBalance').textContent = fees > 0
             ? 'Outstanding fees: MWK ' + fees.toLocaleString()
-            : 'Waiting for the school to confirm fee clearance.';
+            : 'Fees cleared. Your registration is being activated automatically.';
         document.getElementById('termRegistrationMessage').textContent = '';
-        renderTermSubjectOptions(selectedSubjects);
+        renderTermSubjectOptions(currentChoices || selectedSubjects);
+    }
+
+    function renderRegistrationStatus() {
+        if (!me) return;
+        const registration = getTermRegistration(me, academics.term || 'Term 1, 2026');
+        const statusText = registration && registration.status === 'Registered'
+            ? 'Registered'
+            : registration && registration.status === 'Pending'
+                ? 'Pending Registration'
+                : 'Not Registered';
+        const badge = registration && registration.status === 'Registered'
+            ? '<span class="badge badge-pass">Registered</span>'
+            : registration && registration.status === 'Pending'
+                ? '<span class="badge badge-info">Pending Registration</span>'
+                : '<span class="badge badge-fail">Not Registered</span>';
+        const dashboardStatus = document.getElementById('dashboardRegistrationStatus');
+        if (dashboardStatus) dashboardStatus.textContent = statusText;
+        document.getElementById('profRegStatus').innerHTML = badge;
     }
 
     function renderTermSubjectOptions(selectedSubjects) {
@@ -511,10 +560,6 @@
         renderAvatar(me);
 
         const feesNum = Number(me.fees) || 0;
-        const isRegistered = feesNum <= 0;
-        const regBadge = isRegistered
-            ? '<span class="badge badge-pass">Registered</span>'
-            : '<span class="badge badge-fail">Pending — Clear Fees</span>';
 
         const avg = averageMark(me);
         const avgDisplay = avg !== null ? convertMark(avg, me) + ' (' + avg + '%)' : 'Not graded';
@@ -522,7 +567,10 @@
 
         document.getElementById('dashboardStats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Class Level</div><div class="stat-value">${me.class_name || 'Not set'}</div></div>
-            <div class="stat-card"><div class="stat-title">Registration Status</div><div class="stat-value" style="font-size:16px;">${isRegistered ? 'Registered' : 'Pending (Fees)'}</div></div>
+            <button type="button" class="stat-card dashboard-link" onclick="showSection('registration', document.getElementById('nav-registration'))">
+                <div class="stat-title">Registration Status</div>
+                <div class="stat-value" id="dashboardRegistrationStatus" style="font-size:16px;">Not Registered</div>
+            </button>
             <button type="button" class="stat-card dashboard-link" onclick="showSection('subjects', document.getElementById('nav-subjects'))">
                 <div class="stat-title">My Subjects</div>
                 <div class="stat-value">View Subjects</div>
@@ -547,7 +595,7 @@
         document.getElementById('profName').textContent = me.name;
         document.getElementById('profReg').textContent = me.reg_number || '-';
         document.getElementById('profClass').textContent = me.class_name || '-';
-        document.getElementById('profRegStatus').innerHTML = regBadge;
+        renderRegistrationStatus();
 
         const info = me.profile_info || {};
         document.getElementById('profPhone').value = info.phone || '';
