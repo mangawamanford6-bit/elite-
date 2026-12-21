@@ -137,7 +137,7 @@
                     <h3 id="termRegistrationHeading">Term Registration Requests</h3>
                     <p style="font-size:13px;color:var(--muted);">Approve a student's term registration only after their fee balance is cleared.</p>
                     <table>
-                        <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Fees Balance</th><th>Request</th><th>Actions</th></tr></thead>
+                        <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Subjects Chosen</th><th>Fees Balance</th><th>Request</th><th>Actions</th></tr></thead>
                         <tbody id="termRegistrationList"></tbody>
                     </table>
                 </div>
@@ -187,7 +187,8 @@
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { generateOTP, requireRole, hashPassword } from './auth-helper.js';
-    import { getTermRegistration, updateTermRegistration } from './term-registration.js';
+    import { SUBJECTS } from './subjects.js';
+    import { getTermRegistration, MIN_TERM_SUBJECTS, updateTermRegistration } from './term-registration.js';
     import './theme.js';
     import './icons.js';
     import { installApp, initOfflineBanner, toast, confirmDialog, formDialog } from './ui.js';
@@ -348,19 +349,25 @@
             ? registrations.map(({ student, registration }) => {
                 const pending = registration.status === 'Pending';
                 const fees = Number(student.fees) || 0;
+                const chosenSubjects = Array.isArray(registration.subjects) ? registration.subjects : [];
+                const validSubjects = new Set(SUBJECTS.map(subject => subject.name));
+                const validSelection = chosenSubjects.length >= MIN_TERM_SUBJECTS &&
+                    new Set(chosenSubjects).size === chosenSubjects.length &&
+                    chosenSubjects.every(subject => validSubjects.has(subject));
                 return `<tr>
                     <td>${student.reg_number || '-'}</td>
                     <td>${student.name}</td>
                     <td>${student.class_name || '-'}</td>
+                    <td>${chosenSubjects.join(', ') || 'No subjects selected'}</td>
                     <td>${formatFeeBalance(student)}</td>
                     <td><span class="badge ${pending ? 'badge-info' : 'badge-pass'}">${pending ? 'Pending review' : 'Registered'}</span></td>
                     <td>${pending ? `
                         ${fees > 0 ? `<button class="secondary" onclick="recordPayment(${student.id})">Record Payment</button>` : ''}
-                        <button class="primary" ${fees > 0 ? 'disabled' : ''} onclick="approveTermRegistration(${student.id})">Approve</button>
+                        <button class="primary" ${fees > 0 || !validSelection ? 'disabled' : ''} onclick="approveTermRegistration(${student.id})">Approve</button>
                     ` : '—'}</td>
                 </tr>`;
             }).join('')
-            : '<tr><td colspan="6" style="color:var(--muted);">No term registrations found for this term.</td></tr>';
+            : '<tr><td colspan="7" style="color:var(--muted);">No term registrations found for this term.</td></tr>';
     }
 
     window.approveTermRegistration = async function(id) {
@@ -370,6 +377,14 @@
         const request = getTermRegistration(student, term);
         if (!request || request.status !== 'Pending') {
             toast('This student has no pending request for the current term.', 'error');
+            return;
+        }
+        const chosenSubjects = Array.isArray(request.subjects) ? request.subjects : [];
+        const validSubjects = new Set(SUBJECTS.map(subject => subject.name));
+        if (chosenSubjects.length < MIN_TERM_SUBJECTS ||
+            new Set(chosenSubjects).size !== chosenSubjects.length ||
+            chosenSubjects.some(subject => !validSubjects.has(subject))) {
+            toast(`Student must choose at least ${MIN_TERM_SUBJECTS} valid subjects before approval.`, 'error');
             return;
         }
         if ((Number(student.fees) || 0) > 0) {

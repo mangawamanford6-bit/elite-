@@ -1,7 +1,7 @@
-const CACHE = 'elite-schools-v13';
+const CACHE = 'elite-schools-v14';
 const APP_SHELL = [
   './', './index.html', './admin.html', './teacher.html', './student.html',
-  './404.html', './shared.css', './ui.js', './theme.js', './icons.js', './term-registration.js', './auth-helper.js',
+  './404.html', './shared.css', './ui.js', './theme.js', './icons.js', './subjects.js', './term-registration.js', './auth-helper.js',
   './supabase-config.js', './manifest.json', './logo.jpeg', './school-mark.svg'
 ];
 

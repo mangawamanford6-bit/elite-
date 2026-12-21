@@ -23,6 +23,11 @@
         .subject-card { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: var(--bg); }
         .subject-code { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
         .subject-name { font-size: 15px; font-weight: 600; margin-top: 3px; }
+        .term-subject-fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin: 0 0 12px; }
+        .term-subject-fieldset legend { font-weight: 600; padding: 0 5px; }
+        .term-subject-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+        .term-subject-option { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+        .term-subject-option input { margin: 0; }
         .info-table td:first-child { width: 220px; color: var(--muted); font-weight: 500; }
         .remark-box { margin-top: 14px; padding: 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
         .remark-box h4 { margin: 0 0 6px; font-size: 14px; color: var(--primary); }
@@ -136,13 +141,20 @@
                 <div class="card">
                     <div id="termNotRegisteredBox" style="display:none; padding:14px; background:var(--bg); border:1px solid var(--border); border-radius:8px; margin-bottom:14px; font-size:14px;">
                         <strong>Register for <span id="regCurrentTerm"></span></strong>
-                        <p style="margin:6px 0 12px;color:var(--muted);">Submit your term registration request. It will remain pending until the school clears your fees and approves it.</p>
-                        <button class="primary no-print" onclick="registerForTerm()">Register for this Term</button>
-                        <div id="termRegistrationMessage" role="status" style="margin-top:8px;color:var(--muted);font-size:13px;"></div>
+                        <p style="margin:6px 0 0;color:var(--muted);">Select your subjects for the term. Form 3 and Form 4 students should confirm their subject choices carefully.</p>
                     </div>
                     <div id="regPendingBox" style="display:none; padding:14px; background:#fff7e6; border:1px solid #ead29a; color:#73551d; border-radius:8px; margin-bottom:14px; font-size:14px;">
                         <strong>Term registration pending for <span id="regPendingTerm"></span>:</strong> Your request has been submitted. Full registration will be activated after the school clears your fees and approves your request.
                         <div id="termRegistrationFeeBalance" style="margin-top:6px;"></div>
+                    </div>
+                    <div id="termSubjectChooser" style="display:none;">
+                        <fieldset class="term-subject-fieldset">
+                            <legend>Choose your subjects (minimum 6)</legend>
+                            <div id="termSubjectOptions" class="term-subject-options"></div>
+                            <div id="subjectChoiceCount" aria-live="polite" style="margin-top:9px;color:var(--muted);font-size:13px;">0 subjects selected</div>
+                        </fieldset>
+                        <button id="termRegistrationSubmit" class="primary no-print" onclick="registerForTerm()">Submit Term Registration</button>
+                        <div id="termRegistrationMessage" role="status" style="margin-top:8px;color:var(--muted);font-size:13px;"></div>
                     </div>
                     <div id="regActiveBox" style="display:none;">
                         <table class="info-table">
@@ -150,7 +162,7 @@
                             <tr><td>Registration Status</td><td id="regStatus"><span class="badge badge-fail">Pending</span></td></tr>
                             <tr><td>Class Assigned</td><td id="regClass">-</td></tr>
                             <tr><td>Fees Balance</td><td id="regFees">-</td></tr>
-                            <tr><td>Subjects Registered</td><td>12 Core &amp; Elective Subjects</td></tr>
+                            <tr><td>Subjects Registered</td><td><span id="regSubjects">-</span></td></tr>
                         </table>
                         <button class="primary no-print" style="margin-top:14px;" onclick="window.print()">Print Registration Slip</button>
                     </div>
@@ -253,7 +265,8 @@
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { requireRole, hashPassword } from './auth-helper.js';
-    import { getTermRegistration, updateTermRegistration } from './term-registration.js';
+    import { SUBJECTS } from './subjects.js';
+    import { getTermRegistration, MIN_TERM_SUBJECTS, updateTermRegistration } from './term-registration.js';
     import './theme.js';
     import './icons.js';
     import { installApp, initOfflineBanner, toast } from './ui.js';
@@ -264,15 +277,6 @@
 
     const username = localStorage.getItem('loggedInUser');
     const myId = Number(localStorage.getItem('loggedInId'));
-
-    const SUBJECTS = [
-        { code: 'MATH', name: 'Mathematics' }, { code: 'ENG', name: 'English' },
-        { code: 'BIO', name: 'Biology' }, { code: 'CHEM', name: 'Chemistry' },
-        { code: 'PHY', name: 'Physics' }, { code: 'HIST', name: 'History' },
-        { code: 'GEO', name: 'Geography' }, { code: 'AGR', name: 'Agriculture' },
-        { code: 'BUS', name: 'Business Studies' }, { code: 'COMP', name: 'Computer Studies' },
-        { code: 'CHI', name: 'Chichewa' }, { code: 'RE', name: 'Religious Education' }
-    ];
 
     let students = [], me = null, announcements = [], academics = { term: 'Term 1, 2026', resultsReleased: true };
 
@@ -406,20 +410,40 @@
     window.registerForTerm = async function() {
         if (!me) return;
         const term = academics.term || 'Term 1, 2026';
-        if (getTermRegistration(me, term)) {
-            toast(`A registration request already exists for ${term}.`, 'info');
-            renderTermRegistration();
+        const existingRegistration = getTermRegistration(me, term);
+        if (existingRegistration && existingRegistration.status === 'Registered') {
+            toast(`You are already registered for ${term}.`, 'info');
             return;
         }
-        const profileInfo = updateTermRegistration(me.profile_info, term, 'Pending');
+        const subjects = Array.from(document.querySelectorAll('#termSubjectOptions input:checked'))
+            .map(input => input.value);
+        const message = document.getElementById('termRegistrationMessage');
+        if (subjects.length < MIN_TERM_SUBJECTS) {
+            message.textContent = `Choose at least ${MIN_TERM_SUBJECTS} subjects before submitting your term registration.`;
+            return;
+        }
+        const availableSubjects = new Set(SUBJECTS.map(subject => subject.name));
+        if (subjects.some(subject => !availableSubjects.has(subject))) {
+            message.textContent = 'One or more selected subjects are not available.';
+            return;
+        }
+        const profileInfo = updateTermRegistration(me.profile_info, term, 'Pending', subjects);
         const { error } = await supabase.from('students').update({ profile_info: profileInfo }).eq('id', me.id);
         if (error) {
-            document.getElementById('termRegistrationMessage').textContent = 'Could not submit registration: ' + error.message;
+            message.textContent = 'Could not submit registration: ' + error.message;
             return;
         }
         me.profile_info = profileInfo;
         renderTermRegistration();
-        toast(`Registration request submitted for ${term}.`, 'success');
+        toast(existingRegistration
+            ? `Subject choices updated for ${term}.`
+            : `Registration request submitted for ${term}.`, 'success');
+    };
+
+    window.updateSubjectSelectionCount = function() {
+        const count = document.querySelectorAll('#termSubjectOptions input:checked').length;
+        document.getElementById('subjectChoiceCount').textContent =
+            `${count} subject${count === 1 ? '' : 's'} selected (minimum 6)`;
     };
 
     async function loadAll() {
@@ -440,6 +464,9 @@
         const term = academics.term || 'Term 1, 2026';
         const registration = getTermRegistration(me, term);
         const fees = Number(me.fees) || 0;
+        const selectedSubjects = registration && Array.isArray(registration.subjects)
+            ? registration.subjects
+            : [];
         const isPending = registration && registration.status === 'Pending';
         const isRegistered = registration && registration.status === 'Registered';
 
@@ -447,6 +474,7 @@
         document.getElementById('regTerm').textContent = term;
         document.getElementById('regPendingTerm').textContent = term;
         document.getElementById('regClass').textContent = me.class_name || '-';
+        document.getElementById('regSubjects').textContent = selectedSubjects.join(', ') || '-';
         document.getElementById('regFees').textContent = fees > 0 ? 'MWK ' + fees.toLocaleString() : 'Cleared';
         document.getElementById('regStatus').innerHTML = isRegistered
             ? '<span class="badge badge-pass">Registered</span>'
@@ -454,10 +482,24 @@
         document.getElementById('termNotRegisteredBox').style.display = registration ? 'none' : 'block';
         document.getElementById('regPendingBox').style.display = isPending ? 'block' : 'none';
         document.getElementById('regActiveBox').style.display = isRegistered ? 'block' : 'none';
+        document.getElementById('termSubjectChooser').style.display = isRegistered ? 'none' : 'block';
+        document.getElementById('termRegistrationSubmit').textContent =
+            isPending ? 'Update Subject Choices' : 'Submit Term Registration';
         document.getElementById('termRegistrationFeeBalance').textContent = fees > 0
             ? 'Outstanding fees: MWK ' + fees.toLocaleString()
             : 'Waiting for the school to confirm fee clearance.';
         document.getElementById('termRegistrationMessage').textContent = '';
+        renderTermSubjectOptions(selectedSubjects);
+    }
+
+    function renderTermSubjectOptions(selectedSubjects) {
+        const selected = new Set(selectedSubjects);
+        document.getElementById('termSubjectOptions').innerHTML = SUBJECTS.map(subject => `
+            <label class="term-subject-option">
+                <input type="checkbox" value="${subject.name}" ${selected.has(subject.name) ? 'checked' : ''} onchange="updateSubjectSelectionCount()">
+                <span>${subject.name}</span>
+            </label>`).join('');
+        updateSubjectSelectionCount();
     }
 
     function renderAll() {
@@ -517,11 +559,17 @@
 
         renderTermRegistration();
 
-        document.getElementById('subjectGrid').innerHTML = SUBJECTS.map(s => `
-            <div class="subject-card">
-                <div class="subject-code">${s.code}</div>
-                <div class="subject-name">${s.name}</div>
-            </div>`).join('');
+        const termRegistration = getTermRegistration(me, academics.term || 'Term 1, 2026');
+        const selectedSubjects = termRegistration && Array.isArray(termRegistration.subjects)
+            ? termRegistration.subjects
+            : [];
+        document.getElementById('subjectGrid').innerHTML = selectedSubjects.length
+            ? SUBJECTS.filter(subject => selectedSubjects.includes(subject.name)).map(subject => `
+                <div class="subject-card">
+                    <div class="subject-code">${subject.code}</div>
+                    <div class="subject-name">${subject.name}</div>
+                </div>`).join('')
+            : '<p style="color:var(--muted);">Register for the current term and choose your subjects to see them here.</p>';
 
         const feeItems = Array.isArray(me.fee_items) && me.fee_items.length
             ? me.fee_items
@@ -549,12 +597,17 @@
         document.getElementById('resultsTableWrap').style.display = released ? 'block' : 'none';
 
         if (released) {
-            document.getElementById('currentResultsBody').innerHTML = SUBJECTS.map(sub => {
+            const resultSubjects = selectedSubjects.length
+                ? SUBJECTS.filter(subject => selectedSubjects.includes(subject.name))
+                : [];
+            document.getElementById('currentResultsBody').innerHTML = resultSubjects.length
+                ? resultSubjects.map(sub => {
                 const val = sg[sub.name];
                 const grade = (val !== undefined && val !== '') ? convertMark(val, me) : '-';
                 const markTxt = (val !== undefined && val !== '') ? val + '%' : 'Not graded';
                 return `<tr><td>${sub.name}</td><td>${markTxt}</td><td><strong>${grade}</strong></td></tr>`;
-            }).join('');
+                }).join('')
+                : '<tr><td colspan="3" style="color:var(--muted);">No subjects are registered for this term.</td></tr>';
 
             document.getElementById('resAverage').textContent = avgDisplay;
             document.getElementById('resRank').textContent = getClassRank(me);

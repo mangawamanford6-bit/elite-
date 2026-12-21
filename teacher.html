@@ -181,6 +181,8 @@
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { requireRole, hashPassword } from './auth-helper.js';
+    import { SUBJECTS } from './subjects.js';
+    import { getTermRegistration, MIN_TERM_SUBJECTS } from './term-registration.js';
     import './theme.js';
     import './icons.js';
     import { installApp, initOfflineBanner, toast, confirmDialog } from './ui.js';
@@ -193,13 +195,19 @@
     const myId = Number(localStorage.getItem('loggedInId'));
     document.getElementById('teacherName').textContent = user;
 
-    const SUBJECTS = [
-        'Mathematics', 'English', 'Biology', 'Chemistry', 'Physics',
-        'History', 'Geography', 'Agriculture', 'Business Studies',
-        'Computer Studies', 'Chichewa', 'Religious Education'
-    ];
+    const SUBJECT_NAMES = SUBJECTS.map(subject => subject.name);
+    let students = [], announcements = [], me = null, academics = { term: 'Term 1, 2026' };
 
-    let students = [], announcements = [], me = null;
+    function getApprovedTermSubjects(student) {
+        const registration = getTermRegistration(student, academics.term || 'Term 1, 2026');
+        if (!registration || registration.status !== 'Registered' || !Array.isArray(registration.subjects)) return [];
+        const selected = registration.subjects;
+        const knownSubjects = new Set(SUBJECT_NAMES);
+        if (selected.length < MIN_TERM_SUBJECTS ||
+            new Set(selected).size !== selected.length ||
+            selected.some(subject => !knownSubjects.has(subject))) return [];
+        return SUBJECT_NAMES.filter(subject => selected.includes(subject));
+    }
 
     function isForm34(s) {
         const c = (s.class_name || '').toLowerCase();
@@ -314,14 +322,16 @@
     };
 
     async function loadAll() {
-        const [{ data: sData }, { data: aData }, { data: tData }] = await Promise.all([
+        const [{ data: sData }, { data: aData }, { data: tData }, { data: setData }] = await Promise.all([
             supabase.from('students').select('*'),
             supabase.from('announcements').select('*').order('created_at', { ascending: false }),
-            supabase.from('teachers').select('*')
+            supabase.from('teachers').select('*'),
+            supabase.from('portal_settings').select('value').eq('key', 'academics').maybeSingle()
         ]);
         students = sData || [];
         announcements = aData || [];
         me = (tData || []).find(t => t.id === myId);
+        if (setData && setData.value) academics = setData.value;
         renderAll();
     }
 
@@ -335,11 +345,15 @@
         document.getElementById('stats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
             <div class="stat-card"><div class="stat-title">Graded Students</div><div class="stat-value">${graded}</div></div>
-            <div class="stat-card"><div class="stat-title">Subjects</div><div class="stat-value">${SUBJECTS.length}</div></div>
+            <div class="stat-card"><div class="stat-title">Subjects</div><div class="stat-value">${SUBJECT_NAMES.length}</div></div>
         `;
 
+        const eligibleStudents = students.filter(student => getApprovedTermSubjects(student).length >= MIN_TERM_SUBJECTS);
         document.getElementById('studentSelect').innerHTML = '<option value="">-- Select student --</option>' +
-            students.map(s => `<option value="${s.id}">${s.name} (${s.reg_number || '-'})</option>`).join('');
+            eligibleStudents.map(s => `<option value="${s.id}">${s.name} (${s.reg_number || '-'})</option>`).join('');
+        if (!eligibleStudents.length) {
+            document.getElementById('studentSelect').innerHTML = '<option value="">No students are fully registered for this term</option>';
+        }
 
         const annHtml = announcements.length
             ? announcements.map(a => `
@@ -390,12 +404,17 @@
         if (!id) return;
         const s = students.find(x => x.id === Number(id));
         if (!s) return;
+        const subjects = getApprovedTermSubjects(s);
+        if (subjects.length < MIN_TERM_SUBJECTS) {
+            toast('This student needs an approved term registration with at least 6 subjects.', 'error');
+            return;
+        }
         const sg = s.subject_grades || {};
         document.getElementById('gradePanel').innerHTML = `
             <div>
                 <h4 style="margin:0 0 8px;">${s.name} — ${s.class_name || ''} (${s.reg_number || ''})</h4>
                 <div class="subject-grid">
-                    ${SUBJECTS.map(sub => `
+                    ${subjects.map(sub => `
                         <div class="subject-row">
                             <label>${sub}</label>
                             <input id="grade-${sub.replace(/\s+/g,'-')}" type="number" min="0" max="100"
@@ -413,8 +432,14 @@
 
     window.saveGrades = async function(id) {
         const s = students.find(x => x.id === id);
+        if (!s) return;
+        const subjects = getApprovedTermSubjects(s);
+        if (subjects.length < MIN_TERM_SUBJECTS) {
+            toast('This student needs an approved term registration with at least 6 subjects.', 'error');
+            return;
+        }
         const sg = {};
-        SUBJECTS.forEach(sub => {
+        subjects.forEach(sub => {
             const el = document.getElementById('grade-' + sub.replace(/\s+/g,'-'));
             const val = el ? el.value.trim() : '';
             if (val !== '') sg[sub] = Number(val);
@@ -429,7 +454,7 @@
 
     window.downloadTemplate = function(e) {
         e.preventDefault();
-        const header = ['Reg Number', ...SUBJECTS].join(',');
+        const header = ['Reg Number', ...SUBJECT_NAMES].join(',');
         const sample = ['ES/2026/001', '85', '78', '80', '75', '70', '82', '88', '90', '76', '84', '79', '80'].join(',');
         const blob = new Blob([header + '\n' + sample], { type: 'text/csv' });
         const a = document.createElement('a');
@@ -455,9 +480,11 @@
             const student = students.find(s => (s.reg_number || '').toLowerCase() === row[0].toLowerCase());
             if (!student) continue;
 
-            const sg = { ...(student.subject_grades || {}) };
+            const selectedSubjects = getApprovedTermSubjects(student);
+            if (selectedSubjects.length < MIN_TERM_SUBJECTS) continue;
+            const sg = {};
             headers.forEach((h, idx) => {
-                if (idx === 0) return;
+                if (idx === 0 || !selectedSubjects.includes(h)) return;
                 const val = row[idx];
                 if (val !== undefined && val !== '' && !isNaN(val)) sg[h] = Number(val);
             });
