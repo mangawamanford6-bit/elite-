@@ -181,6 +181,7 @@
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { requireRole, hashPassword } from './auth-helper.js';
+    import { isRegisteredStudent } from './registration.js';
     import './theme.js';
     import './icons.js';
     import { installApp, initOfflineBanner, toast, confirmDialog } from './ui.js';
@@ -319,7 +320,7 @@
             supabase.from('announcements').select('*').order('created_at', { ascending: false }),
             supabase.from('teachers').select('*')
         ]);
-        students = sData || [];
+        students = (sData || []).filter(isRegisteredStudent);
         announcements = aData || [];
         me = (tData || []).find(t => t.id === myId);
         renderAll();

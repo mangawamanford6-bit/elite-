@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Registration Pending - Elite Schools</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#173d31">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="school-mark.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        body { display: grid; place-items: center; padding: 20px; }
+        .pending-card { width: min(460px, 100%); text-align: center; }
+        .pending-mark { width: 64px; height: 64px; margin-bottom: 12px; }
+        .pending-card h1 { font: 600 25px/1.25 Georgia, 'Times New Roman', serif; margin: 0 0 8px; }
+        .pending-copy { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+        .pending-status { padding: 13px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); margin: 18px 0; }
+        .pending-status strong { display: block; margin-bottom: 4px; }
+        .pending-actions { display: flex; justify-content: center; gap: 9px; flex-wrap: wrap; }
+        #statusMessage { min-height: 20px; margin: 10px 0; color: var(--muted); font-size: 13px; }
+    </style>
+</head>
+<body>
+    <main class="card pending-card">
+        <img class="pending-mark" src="school-mark.svg" alt="">
+        <h1>Registration awaiting fee clearance</h1>
+        <p class="pending-copy">Hello <strong id="studentName">student</strong>. Your application has been received. The school will activate your full portal access once your fees have been assessed and cleared.</p>
+        <div class="pending-status">
+            <strong id="registrationStatus">Checking registration status…</strong>
+            <span id="feeBalance"></span>
+        </div>
+        <div id="statusMessage" role="status" aria-live="polite"></div>
+        <div class="pending-actions">
+            <button class="primary" type="button" onclick="refreshRegistration()">Refresh Status</button>
+            <button class="secondary" type="button" onclick="logout()">Sign Out</button>
+        </div>
+    </main>
+    <script type="module">
+        import { supabase } from './supabase-config.js';
+        import { requireRole } from './auth-helper.js';
+        import { isRegisteredStudent } from './registration.js';
+        import './theme.js';
+
+        requireRole('student');
+        const studentId = Number(localStorage.getItem('loggedInId'));
+        document.getElementById('studentName').textContent = localStorage.getItem('loggedInUser') || 'student';
+
+        window.refreshRegistration = async function() {
+            const message = document.getElementById('statusMessage');
+            message.textContent = 'Checking with the school…';
+            const { data: student, error } = await supabase
+                .from('students')
+                .select('id,name,fees,registration_status')
+                .eq('id', studentId)
+                .maybeSingle();
+            if (error) {
+                message.textContent = 'Could not refresh status: ' + error.message;
+                return;
+            }
+            if (!student) {
+                message.textContent = 'Student record not found. Please contact the school office.';
+                return;
+            }
+            if (isRegisteredStudent(student)) {
+                window.location.href = 'student.html';
+                return;
+            }
+
+            const fees = Number(student.fees) || 0;
+            document.getElementById('registrationStatus').textContent = 'Pending — awaiting fee clearance';
+            document.getElementById('feeBalance').textContent = fees > 0
+                ? `Outstanding balance: MWK ${fees.toLocaleString()}`
+                : 'The school is still assessing your fees.';
+            message.textContent = 'Your full student portal will unlock after the school clears your fees.';
+        };
+
+        window.logout = function() {
+            ['loggedInUser', 'loggedInRole', 'loggedInId', 'loggedInReg'].forEach(key => localStorage.removeItem(key));
+            window.location.href = 'index.html';
+        };
+
+        if (studentId) {
+            refreshRegistration();
+        } else {
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>

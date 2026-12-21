@@ -246,6 +246,7 @@
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { requireRole, hashPassword } from './auth-helper.js';
+    import { isRegisteredStudent } from './registration.js';
     import './theme.js';
     import './icons.js';
     import { installApp, initOfflineBanner, toast } from './ui.js';
@@ -254,7 +255,6 @@
     initOfflineBanner();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
-    const username = localStorage.getItem('loggedInUser');
     const myId = Number(localStorage.getItem('loggedInId'));
 
     const SUBJECTS = [
@@ -395,15 +395,30 @@
     };
 
     async function loadAll() {
+        const { data: studentRecord, error: studentError } = await supabase
+            .from('students').select('*').eq('id', myId).maybeSingle();
+        if (studentError) {
+            toast('Unable to load student record: ' + studentError.message, 'error');
+            return;
+        }
+        me = studentRecord;
+        if (me && !isRegisteredStudent(me)) {
+            window.location.href = 'pending.html';
+            return;
+        }
+        if (!me) {
+            renderAll();
+            return;
+        }
+
         const [{ data: sData }, { data: aData }, { data: setData }] = await Promise.all([
             supabase.from('students').select('*'),
             supabase.from('announcements').select('*').order('created_at', { ascending: false }),
             supabase.from('portal_settings').select('*').eq('key', 'academics').maybeSingle()
         ]);
-        students = sData || [];
+        students = (sData || []).filter(isRegisteredStudent);
         announcements = aData || [];
         if (setData && setData.value) academics = setData.value;
-        me = students.find(s => s.id === myId) || students.find(s => (s.name || '').toLowerCase() === username.toLowerCase());
         renderAll();
     }
 
@@ -416,7 +431,7 @@
         renderAvatar(me);
 
         const feesNum = Number(me.fees) || 0;
-        const isRegistered = feesNum <= 0;
+        const isRegistered = isRegisteredStudent(me);
         const regBadge = isRegistered
             ? '<span class="badge badge-pass">Registered</span>'
             : '<span class="badge badge-fail">Pending — Clear Fees</span>';
