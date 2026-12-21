@@ -51,9 +51,6 @@
                 <h2>Students Management</h2>
                 <div class="card">
                     <h3>Register New Student</h3>
-                    <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">
-                        Online student applications appear below as pending until fees are assessed and cleared.
-                    </p>
                     <div class="form-row">
                         <input id="studentName" placeholder="Full Name" style="flex:1;">
                         <input id="studentReg" placeholder="Reg Number (ES/2026/001)" style="flex:1;">
@@ -137,6 +134,14 @@
             <section id="sec-finance" class="page-section">
                 <h2>Finance, Fees &amp; Invoices</h2>
                 <div class="card">
+                    <h3 id="termRegistrationHeading">Term Registration Requests</h3>
+                    <p style="font-size:13px;color:var(--muted);">Approve a student's term registration only after their fee balance is cleared.</p>
+                    <table>
+                        <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Fees Balance</th><th>Request</th><th>Actions</th></tr></thead>
+                        <tbody id="termRegistrationList"></tbody>
+                    </table>
+                </div>
+                <div class="card">
                     <h3>Student Fee Accounts</h3>
                     <table>
                         <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Outstanding</th><th>Registration</th><th>Actions</th></tr></thead>
@@ -182,7 +187,7 @@
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { generateOTP, requireRole, hashPassword } from './auth-helper.js';
-    import { isRegisteredStudent } from './registration.js';
+    import { getTermRegistration, updateTermRegistration } from './term-registration.js';
     import './theme.js';
     import './icons.js';
     import { installApp, initOfflineBanner, toast, confirmDialog, formDialog } from './ui.js';
@@ -220,14 +225,14 @@
         return 'The Head Teacher encourages you to work harder and put in more effort in your studies next term.';
     }
     function regStatusBadge(s) {
-        return isRegisteredStudent(s)
+        const fees = Number(s.fees) || 0;
+        return fees <= 0
             ? '<span class="badge badge-pass">Registered</span>'
             : '<span class="badge badge-fail">Pending — Fees</span>';
     }
     function formatFeeBalance(s) {
         const fees = Number(s.fees) || 0;
-        if (fees > 0) return 'MWK ' + fees.toLocaleString();
-        return isRegisteredStudent(s) ? 'Cleared' : 'Awaiting assessment';
+        return fees > 0 ? 'MWK ' + fees.toLocaleString() : 'Cleared';
     }
 
     window.showSection = function(id, btn) {
@@ -262,13 +267,16 @@
     function renderAll() {
         const feesTotal = students.reduce((sum, s) => sum + (Number(s.fees) || 0), 0);
         const graded = students.filter(s => averageMark(s) !== null).length;
-        const registeredCount = students.filter(isRegisteredStudent).length;
-        const pendingCount = students.length - registeredCount;
+        const registeredCount = students.filter(s => (Number(s.fees) || 0) <= 0).length;
+        const pendingTermRequests = students.filter(s => {
+            const registration = getTermRegistration(s, academics.term || 'Term 1, 2026');
+            return registration && registration.status === 'Pending';
+        }).length;
 
         document.getElementById('stats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
-            <div class="stat-card"><div class="stat-title">Fully Registered</div><div class="stat-value">${registeredCount}</div></div>
-            <div class="stat-card"><div class="stat-title">Awaiting Fee Clearance</div><div class="stat-value">${pendingCount}</div></div>
+            <div class="stat-card"><div class="stat-title">Registered (Fees Cleared)</div><div class="stat-value">${registeredCount}</div></div>
+            <div class="stat-card"><div class="stat-title">Term Requests Pending</div><div class="stat-value">${pendingTermRequests}</div></div>
             <div class="stat-card"><div class="stat-title">Graded Students</div><div class="stat-value">${graded}</div></div>
             <div class="stat-card"><div class="stat-title">Fees Outstanding</div><div class="stat-value" style="font-size:18px;">MWK ${feesTotal.toLocaleString()}</div></div>
         `;
@@ -301,6 +309,7 @@
         document.getElementById('acadStatus').textContent = `Current term: ${academics.term || 'Term 1, 2026'} — Results: ${academics.resultsReleased !== false ? 'Released to Students' : 'Hidden / Pending Release'}`;
 
         renderResultsSummary();
+        renderTermRegistrations();
 
         document.getElementById('financeList').innerHTML = students.length
             ? students.map(s => `
@@ -327,6 +336,53 @@
                 </div>`).join('')
             : '<p style="color:var(--muted);">No announcements yet.</p>';
     }
+
+    function renderTermRegistrations() {
+        const term = academics.term || 'Term 1, 2026';
+        document.getElementById('termRegistrationHeading').textContent = `Term Registration Requests — ${term}`;
+        const registrations = students.map(student => ({
+            student,
+            registration: getTermRegistration(student, term)
+        })).filter(item => item.registration);
+        document.getElementById('termRegistrationList').innerHTML = registrations.length
+            ? registrations.map(({ student, registration }) => {
+                const pending = registration.status === 'Pending';
+                const fees = Number(student.fees) || 0;
+                return `<tr>
+                    <td>${student.reg_number || '-'}</td>
+                    <td>${student.name}</td>
+                    <td>${student.class_name || '-'}</td>
+                    <td>${formatFeeBalance(student)}</td>
+                    <td><span class="badge ${pending ? 'badge-info' : 'badge-pass'}">${pending ? 'Pending review' : 'Registered'}</span></td>
+                    <td>${pending ? `
+                        ${fees > 0 ? `<button class="secondary" onclick="recordPayment(${student.id})">Record Payment</button>` : ''}
+                        <button class="primary" ${fees > 0 ? 'disabled' : ''} onclick="approveTermRegistration(${student.id})">Approve</button>
+                    ` : '—'}</td>
+                </tr>`;
+            }).join('')
+            : '<tr><td colspan="6" style="color:var(--muted);">No term registrations found for this term.</td></tr>';
+    }
+
+    window.approveTermRegistration = async function(id) {
+        const student = students.find(s => s.id === id);
+        if (!student) return;
+        const term = academics.term || 'Term 1, 2026';
+        const request = getTermRegistration(student, term);
+        if (!request || request.status !== 'Pending') {
+            toast('This student has no pending request for the current term.', 'error');
+            return;
+        }
+        if ((Number(student.fees) || 0) > 0) {
+            toast('Clear the student fee balance before approving term registration.', 'error');
+            return;
+        }
+        const profileInfo = updateTermRegistration(student.profile_info, term, 'Registered');
+        const { error } = await supabase.from('students').update({ profile_info: profileInfo }).eq('id', id);
+        if (error) { toast(error.message, 'error'); return; }
+        student.profile_info = profileInfo;
+        toast(`${student.name} registered for ${term}.`, 'success');
+        loadAll();
+    };
 
     function renderResultsSummary() {
         document.getElementById('resultsSummaryBody').innerHTML = students.length
@@ -537,10 +593,6 @@
         const s = students.find(x => x.id === id);
         if (!s) return;
         const current = Number(s.fees) || 0;
-        if (s.registration_status === 'Pending' && current <= 0) {
-            toast('Set the student fee balance before recording a payment.', 'error');
-            return;
-        }
         const res = await formDialog('Record Payment — ' + s.name, [
             { name: 'amount', label: `Amount paid (Outstanding: MWK ${current.toLocaleString()})`, type: 'number', placeholder: '0' }
         ], 'Record Payment');
@@ -550,13 +602,12 @@
         const payments = Array.isArray(s.payments) ? s.payments : [];
         payments.push({ amount: paid, date: new Date().toLocaleDateString() });
         const newFees = Math.max(0, current - paid);
-        await supabase.from('students').update({
+        const { error } = await supabase.from('students').update({
             fees: newFees,
-            registration_status: newFees <= 0 && current > 0
-                ? 'Registered'
-                : s.registration_status || (newFees <= 0 ? 'Registered' : 'Pending'),
+            registration_status: newFees <= 0 ? 'Registered' : 'Pending',
             payments
         }).eq('id', id);
+        if (error) { toast(error.message, 'error'); return; }
         toast('Payment recorded.', 'success');
         loadAll();
     };

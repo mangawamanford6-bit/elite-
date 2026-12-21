@@ -134,10 +134,17 @@
                 </div>
                 <h2>Registration</h2>
                 <div class="card">
-                    <div id="regPendingBox" style="display:none; padding:14px; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-radius:8px; margin-bottom:14px; font-size:14px;">
-                        <strong>Registration Pending:</strong> Your fees balance has not been cleared by administration yet. Once your balance is MWK 0, your registration will be activated automatically.
+                    <div id="termNotRegisteredBox" style="display:none; padding:14px; background:var(--bg); border:1px solid var(--border); border-radius:8px; margin-bottom:14px; font-size:14px;">
+                        <strong>Register for <span id="regCurrentTerm"></span></strong>
+                        <p style="margin:6px 0 12px;color:var(--muted);">Submit your term registration request. It will remain pending until the school clears your fees and approves it.</p>
+                        <button class="primary no-print" onclick="registerForTerm()">Register for this Term</button>
+                        <div id="termRegistrationMessage" role="status" style="margin-top:8px;color:var(--muted);font-size:13px;"></div>
                     </div>
-                    <div id="regActiveBox">
+                    <div id="regPendingBox" style="display:none; padding:14px; background:#fff7e6; border:1px solid #ead29a; color:#73551d; border-radius:8px; margin-bottom:14px; font-size:14px;">
+                        <strong>Term registration pending for <span id="regPendingTerm"></span>:</strong> Your request has been submitted. Full registration will be activated after the school clears your fees and approves your request.
+                        <div id="termRegistrationFeeBalance" style="margin-top:6px;"></div>
+                    </div>
+                    <div id="regActiveBox" style="display:none;">
                         <table class="info-table">
                             <tr><td>Term</td><td id="regTerm">Term 1 — 2026</td></tr>
                             <tr><td>Registration Status</td><td id="regStatus"><span class="badge badge-fail">Pending</span></td></tr>
@@ -246,7 +253,7 @@
 <script type="module">
     import { supabase } from './supabase-config.js';
     import { requireRole, hashPassword } from './auth-helper.js';
-    import { isRegisteredStudent } from './registration.js';
+    import { getTermRegistration, updateTermRegistration } from './term-registration.js';
     import './theme.js';
     import './icons.js';
     import { installApp, initOfflineBanner, toast } from './ui.js';
@@ -255,6 +262,7 @@
     initOfflineBanner();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
+    const username = localStorage.getItem('loggedInUser');
     const myId = Number(localStorage.getItem('loggedInId'));
 
     const SUBJECTS = [
@@ -379,6 +387,7 @@
     window.saveProfile = async function() {
         if (!me) return;
         const info = {
+            ...(me.profile_info || {}),
             phone: document.getElementById('profPhone').value.trim(),
             email: document.getElementById('profEmail').value.trim(),
             dob: document.getElementById('profDob').value.trim(),
@@ -394,32 +403,61 @@
         status.textContent = 'Saved.';
     };
 
-    async function loadAll() {
-        const { data: studentRecord, error: studentError } = await supabase
-            .from('students').select('*').eq('id', myId).maybeSingle();
-        if (studentError) {
-            toast('Unable to load student record: ' + studentError.message, 'error');
+    window.registerForTerm = async function() {
+        if (!me) return;
+        const term = academics.term || 'Term 1, 2026';
+        if (getTermRegistration(me, term)) {
+            toast(`A registration request already exists for ${term}.`, 'info');
+            renderTermRegistration();
             return;
         }
-        me = studentRecord;
-        if (me && !isRegisteredStudent(me)) {
-            window.location.href = 'pending.html';
+        const profileInfo = updateTermRegistration(me.profile_info, term, 'Pending');
+        const { error } = await supabase.from('students').update({ profile_info: profileInfo }).eq('id', me.id);
+        if (error) {
+            document.getElementById('termRegistrationMessage').textContent = 'Could not submit registration: ' + error.message;
             return;
         }
-        if (!me) {
-            renderAll();
-            return;
-        }
+        me.profile_info = profileInfo;
+        renderTermRegistration();
+        toast(`Registration request submitted for ${term}.`, 'success');
+    };
 
+    async function loadAll() {
         const [{ data: sData }, { data: aData }, { data: setData }] = await Promise.all([
             supabase.from('students').select('*'),
             supabase.from('announcements').select('*').order('created_at', { ascending: false }),
             supabase.from('portal_settings').select('*').eq('key', 'academics').maybeSingle()
         ]);
-        students = (sData || []).filter(isRegisteredStudent);
+        students = sData || [];
         announcements = aData || [];
         if (setData && setData.value) academics = setData.value;
+        me = students.find(s => s.id === myId) || students.find(s => (s.name || '').toLowerCase() === username.toLowerCase());
         renderAll();
+    }
+
+    function renderTermRegistration() {
+        if (!me) return;
+        const term = academics.term || 'Term 1, 2026';
+        const registration = getTermRegistration(me, term);
+        const fees = Number(me.fees) || 0;
+        const isPending = registration && registration.status === 'Pending';
+        const isRegistered = registration && registration.status === 'Registered';
+
+        document.getElementById('regCurrentTerm').textContent = term;
+        document.getElementById('regTerm').textContent = term;
+        document.getElementById('regPendingTerm').textContent = term;
+        document.getElementById('regClass').textContent = me.class_name || '-';
+        document.getElementById('regFees').textContent = fees > 0 ? 'MWK ' + fees.toLocaleString() : 'Cleared';
+        document.getElementById('regStatus').innerHTML = isRegistered
+            ? '<span class="badge badge-pass">Registered</span>'
+            : '<span class="badge badge-fail">Pending</span>';
+        document.getElementById('termNotRegisteredBox').style.display = registration ? 'none' : 'block';
+        document.getElementById('regPendingBox').style.display = isPending ? 'block' : 'none';
+        document.getElementById('regActiveBox').style.display = isRegistered ? 'block' : 'none';
+        document.getElementById('termRegistrationFeeBalance').textContent = fees > 0
+            ? 'Outstanding fees: MWK ' + fees.toLocaleString()
+            : 'Waiting for the school to confirm fee clearance.';
+        document.getElementById('termRegistrationMessage').textContent = '';
     }
 
     function renderAll() {
@@ -431,7 +469,7 @@
         renderAvatar(me);
 
         const feesNum = Number(me.fees) || 0;
-        const isRegistered = isRegisteredStudent(me);
+        const isRegistered = feesNum <= 0;
         const regBadge = isRegistered
             ? '<span class="badge badge-pass">Registered</span>'
             : '<span class="badge badge-fail">Pending — Clear Fees</span>';
@@ -477,12 +515,7 @@
         document.getElementById('profAddress').value = info.address || '';
         document.getElementById('profBio').value = info.bio || '';
 
-        document.getElementById('regTerm').textContent = academics.term || 'Term 1, 2026';
-        document.getElementById('regClass').textContent = me.class_name || '-';
-        document.getElementById('regStatus').innerHTML = regBadge;
-        document.getElementById('regFees').textContent = fees;
-        document.getElementById('regPendingBox').style.display = isRegistered ? 'none' : 'block';
-        document.getElementById('regActiveBox').style.display = isRegistered ? 'block' : 'none';
+        renderTermRegistration();
 
         document.getElementById('subjectGrid').innerHTML = SUBJECTS.map(s => `
             <div class="subject-card">

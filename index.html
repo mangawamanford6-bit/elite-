@@ -41,12 +41,6 @@
             border: none; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; font-weight: 600;
         }
         .login-copyright { margin-top: 18px; font-size: 12px; color: var(--muted); }
-        .text-link { background: none; border: 0; padding: 8px 0 0; color: var(--primary); cursor: pointer; font-size: 13px; font-weight: 600; }
-        .registration-box { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
-        .registration-box h3 { font-size: 16px; margin-bottom: 4px; }
-        .registration-box p { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
-        .registration-box input, .registration-box select { width: 100%; margin-bottom: 9px; }
-        #registrationMsg { min-height: 18px; margin-top: 8px; color: #b91c1c; font-size: 12px; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -75,23 +69,6 @@
                 <input type="password" id="confirmPass" placeholder="Confirm New Password">
                 <button class="primary" onclick="saveNewPassword()">Save Password &amp; Continue</button>
             </div>
-            <button class="text-link" type="button" onclick="showRegistration()">New student? Register here</button>
-        </div>
-
-        <div id="registrationForm" class="registration-box" style="display:none;">
-            <h3>Student Registration</h3>
-            <p>Your application will stay pending until the school clears your fees.</p>
-            <input type="text" id="registerName" placeholder="Full Name" autocomplete="name">
-            <input type="text" id="registerId" placeholder="Student Registration Number" autocomplete="off">
-            <select id="registerClass" aria-label="Choose your class">
-                <option value="">Select Class</option>
-                <option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option>
-            </select>
-            <input type="password" id="registerPass" placeholder="Create Password (min 6 characters)" autocomplete="new-password">
-            <input type="password" id="registerConfirmPass" placeholder="Confirm Password" autocomplete="new-password">
-            <button class="primary" onclick="registerStudent()">Submit Registration</button>
-            <div id="registrationMsg" role="status" aria-live="polite"></div>
-            <button class="text-link" type="button" onclick="showLogin()">Back to Sign In</button>
         </div>
 
         <div class="login-copyright">© 2026 Elite Schools. All Rights Reserved.</div>
@@ -100,7 +77,6 @@
     <script type="module">
         import { supabase } from './supabase-config.js';
         import { hashPassword } from './auth-helper.js';
-        import { isRegisteredStudent } from './registration.js';
         import './theme.js';
         import { installApp, initOfflineBanner, toast } from './ui.js';
 
@@ -109,74 +85,6 @@
 
         let pendingUser = null;
         function showMsg(text) { document.getElementById('statusMsg').textContent = text; }
-        window.showRegistration = function() {
-            document.getElementById('loginForm').style.display = 'none';
-            document.getElementById('registrationForm').style.display = 'block';
-            document.getElementById('registrationMsg').textContent = '';
-        };
-        window.showLogin = function() {
-            document.getElementById('registrationForm').style.display = 'none';
-            document.getElementById('loginForm').style.display = 'block';
-        };
-
-        window.registerStudent = async function() {
-            const name = document.getElementById('registerName').value.trim();
-            const reg_number = document.getElementById('registerId').value.trim().toUpperCase();
-            const class_name = document.getElementById('registerClass').value;
-            const password = document.getElementById('registerPass').value.trim();
-            const confirmPassword = document.getElementById('registerConfirmPass').value.trim();
-            const status = document.getElementById('registrationMsg');
-            status.textContent = '';
-
-            if (!name || !reg_number || !class_name || !password) {
-                status.textContent = 'Complete all fields to submit your registration.';
-                return;
-            }
-            if (password.length < 6) {
-                status.textContent = 'Password must be at least 6 characters.';
-                return;
-            }
-            if (password !== confirmPassword) {
-                status.textContent = 'Passwords do not match.';
-                return;
-            }
-
-            const { data: existing, error: lookupError } = await supabase
-                .from('students').select('id').ilike('reg_number', reg_number).maybeSingle();
-            if (lookupError) {
-                status.textContent = 'Could not check registration number: ' + lookupError.message;
-                return;
-            }
-            if (existing) {
-                status.textContent = 'That registration number is already in use.';
-                return;
-            }
-
-            const password_hash = await hashPassword(password);
-            const { error } = await supabase.from('students').insert({
-                name, reg_number, class_name, password_hash,
-                temp_password: null, must_change_password: false,
-                fees: 0, registration_status: 'Pending',
-                subject_grades: {}, payments: [], past_results: [], fee_items: [],
-                profile_info: {}, teacher_remark: '', headteacher_remark: ''
-            });
-            if (error) {
-                status.textContent = 'Registration could not be submitted: ' + error.message;
-                return;
-            }
-
-            document.getElementById('loginId').value = reg_number;
-            document.getElementById('loginPass').value = '';
-            document.getElementById('role').value = 'student';
-            document.getElementById('registerName').value = '';
-            document.getElementById('registerId').value = '';
-            document.getElementById('registerClass').value = '';
-            document.getElementById('registerPass').value = '';
-            document.getElementById('registerConfirmPass').value = '';
-            showLogin();
-            showMsg('Registration submitted. Sign in to check your fee-clearance status.');
-        };
-
         async function getAdminHash() {
             const { data } = await supabase.from('portal_settings').select('value').eq('key', 'admin_auth').maybeSingle();
             if (data && data.value && data.value.password_hash) return data.value.password_hash;
@@ -208,9 +116,9 @@
             }
 
             const table = role === 'student' ? 'students' : 'teachers';
-            const { data: found, error } = await supabase
-                .from(table).select('*').ilike('reg_number', id).maybeSingle();
+            const { data, error } = await supabase.from(table).select('*');
             if (error) { showMsg('Database error: ' + error.message); return; }
+            const found = data.find(u => (u.reg_number || '').toLowerCase() === id.toLowerCase());
             if (!found) { showMsg('No account found with that registration number'); return; }
 
             if (found.temp_password && pass === found.temp_password) {
@@ -232,7 +140,7 @@
                 localStorage.setItem('loggedInRole', role);
                 localStorage.setItem('loggedInReg', found.reg_number);
                 localStorage.setItem('loggedInId', found.id);
-                window.location.href = role === 'student' && !isRegisteredStudent(found) ? 'pending.html' : role + '.html';
+                window.location.href = role + '.html';
                 return;
             }
             showMsg('Incorrect password');
@@ -255,9 +163,7 @@
             localStorage.setItem('loggedInRole', pendingUser.table === 'students' ? 'student' : 'teacher');
             localStorage.setItem('loggedInReg', pendingUser.reg_number);
             localStorage.setItem('loggedInId', pendingUser.id);
-            window.location.href = pendingUser.table === 'students' && !isRegisteredStudent(pendingUser)
-                ? 'pending.html'
-                : (pendingUser.table === 'students' ? 'student.html' : 'teacher.html');
+            window.location.href = (pendingUser.table === 'students' ? 'student.html' : 'teacher.html');
         };
     </script>
 </body>
