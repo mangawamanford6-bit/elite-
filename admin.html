@@ -65,6 +65,21 @@
                     </p>
                 </div>
                 <div class="card">
+                    <h3>Bulk Register from Excel</h3>
+                    <p style="font-size:13px;color:var(--muted);">
+                        Upload an Excel workbook with <strong>Full Name</strong>, <strong>Class</strong>, and optional <strong>Fees Balance</strong> columns.
+                        Classes must be Form 1–4. Upload up to 500 students at a time; registration numbers and temporary passwords are generated automatically.
+                    </p>
+                    <div class="form-row">
+                        <button class="secondary" onclick="downloadStudentTemplate()">Download Excel Template</button>
+                        <input id="bulkStudentFile" type="file" accept=".xlsx,.xls" onchange="previewBulkStudents()">
+                        <button id="bulkRegisterButton" class="primary" onclick="registerBulkStudents()" disabled>Register Students</button>
+                        <button id="bulkCredentialsButton" class="secondary" onclick="downloadBulkCredentials()" style="display:none;">Download Credentials</button>
+                    </div>
+                    <p id="bulkImportStatus" aria-live="polite" style="font-size:13px;color:var(--muted);"></p>
+                    <pre id="bulkImportErrors" style="display:none;white-space:pre-wrap;color:var(--danger);font-size:12px;"></pre>
+                </div>
+                <div class="card">
                     <h3>Enrolled Students</h3>
                     <input id="searchStudent" placeholder="Search by name or Reg Number..." oninput="renderStudents()" style="width:100%;margin-bottom:10px;">
                     <table>
@@ -185,6 +200,7 @@
 </div>
 
 <script type="module">
+    import * as XLSX from 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
     import { supabase } from './supabase-config.js';
     import { generateOTP, requireRole, hashPassword } from './auth-helper.js';
     import { SUBJECTS } from './subjects.js';
@@ -198,6 +214,7 @@
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
     let students = [], teachers = [], announcements = [], academics = { term: 'Term 1, 2026', resultsReleased: true };
+    let bulkStudentRows = [], bulkCredentials = [], bulkRegistrationInProgress = false;
 
     function isForm34(s) {
         const c = (s.class_name || '').toLowerCase();
@@ -254,6 +271,163 @@
         }, 0);
         return `elite/${year}/${String(highestNumber + 1).padStart(2, '0')}`;
     }
+    function createStudentRecord(name, class_name, fees, reg_number) {
+        const temp_password = generateOTP();
+        return {
+            student: {
+                name, reg_number, class_name, fees, temp_password, must_change_password: true,
+                subject_grades: {}, payments: [], past_results: [], fee_items: [],
+                teacher_remark: '', headteacher_remark: '',
+                registration_status: fees <= 0 ? 'Registered' : 'Pending'
+            },
+            credential: { name, class_name, reg_number, temp_password }
+        };
+    }
+
+    window.downloadStudentTemplate = function() {
+        const sheet = XLSX.utils.aoa_to_sheet([['Full Name', 'Class', 'Fees Balance']]);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, sheet, 'Students');
+        XLSX.writeFile(workbook, 'elite-student-registration-template.xlsx');
+    };
+
+    window.previewBulkStudents = async function() {
+        const file = document.getElementById('bulkStudentFile').files[0];
+        const status = document.getElementById('bulkImportStatus');
+        const errorsElement = document.getElementById('bulkImportErrors');
+        const registerButton = document.getElementById('bulkRegisterButton');
+        bulkStudentRows = [];
+        registerButton.disabled = true;
+        errorsElement.style.display = 'none';
+        errorsElement.textContent = '';
+        if (!file) {
+            status.textContent = '';
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            status.textContent = 'The Excel file must be smaller than 10 MB.';
+            return;
+        }
+
+        try {
+            const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            if (!sheet) throw new Error('The workbook has no worksheets.');
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+            if (!rows.length) throw new Error('The first worksheet is empty.');
+
+            const headers = rows[0].map(value => String(value).trim().toLowerCase());
+            const nameColumn = headers.findIndex(value => ['full name', 'student name', 'name'].includes(value));
+            const classColumn = headers.findIndex(value => ['class', 'class name'].includes(value));
+            const feesColumn = headers.findIndex(value => ['fees balance', 'fees'].includes(value));
+            if (nameColumn < 0 || classColumn < 0) {
+                throw new Error('The first row must include Full Name and Class column headers.');
+            }
+
+            const parsedRows = [];
+            const rowErrors = [];
+            rows.slice(1).forEach((row, index) => {
+                if (row.every(value => String(value).trim() === '')) return;
+                const excelRow = index + 2;
+                const name = String(row[nameColumn] || '').trim();
+                const classValue = String(row[classColumn] || '').trim();
+                const classMatch = /^form\s*([1-4])$/i.exec(classValue);
+                const feesValue = feesColumn < 0 ? '' : String(row[feesColumn] ?? '').trim();
+                const fees = feesValue === '' ? 0 : Number(feesValue.replace(/,/g, ''));
+
+                if (!name) rowErrors.push(`Row ${excelRow}: Full Name is required.`);
+                if (!classMatch) rowErrors.push(`Row ${excelRow}: Class must be Form 1, Form 2, Form 3, or Form 4.`);
+                if (!Number.isFinite(fees) || fees < 0) rowErrors.push(`Row ${excelRow}: Fees Balance must be a non-negative number.`);
+                if (name && classMatch && Number.isFinite(fees) && fees >= 0) {
+                    parsedRows.push({ name, class_name: `Form ${classMatch[1]}`, fees });
+                }
+            });
+
+            if (!parsedRows.length && !rowErrors.length) rowErrors.push('No student rows were found below the column headers.');
+            if (rowErrors.length) {
+                status.textContent = `${parsedRows.length} valid row(s); fix the spreadsheet errors before registering.`;
+                errorsElement.textContent = rowErrors.join('\n');
+                errorsElement.style.display = 'block';
+                return;
+            }
+            if (parsedRows.length > 500) {
+                status.textContent = 'Register no more than 500 students per upload.';
+                return;
+            }
+            bulkStudentRows = parsedRows;
+            status.textContent = `${parsedRows.length} student(s) ready to register.`;
+            registerButton.disabled = false;
+        } catch (error) {
+            status.textContent = `Could not read the Excel file: ${error.message}`;
+        }
+    };
+
+    window.registerBulkStudents = async function() {
+        if (!bulkStudentRows.length || bulkStudentRows.length > 500 || bulkRegistrationInProgress) return;
+        bulkRegistrationInProgress = true;
+        const button = document.getElementById('bulkRegisterButton');
+        const status = document.getElementById('bulkImportStatus');
+        button.disabled = true;
+        try {
+            const currentYear = new Date().getFullYear();
+            const years = [...new Set(bulkStudentRows.map(row => admissionYearForClass(row.class_name, currentYear)))];
+            const lookups = await Promise.all(years.map(year => supabase
+                .from('students')
+                .select('reg_number')
+                .ilike('reg_number', `elite/${year}/%`)));
+            const lookupError = lookups.find(result => result.error);
+            if (lookupError) {
+                status.textContent = `Could not generate registration numbers: ${lookupError.error.message}`;
+                return;
+            }
+
+            const existingByYear = new Map(years.map((year, index) => [year, lookups[index].data || []]));
+            const nextByYear = new Map(years.map(year => [
+                year,
+                nextStudentRegNumber(year, existingByYear.get(year))
+            ]));
+            const records = bulkStudentRows.map(row => {
+                const year = admissionYearForClass(row.class_name, currentYear);
+                const reg_number = nextByYear.get(year);
+                const nextSequence = Number(reg_number.split('/').pop()) + 1;
+                nextByYear.set(year, `elite/${year}/${String(nextSequence).padStart(2, '0')}`);
+                return createStudentRecord(row.name, row.class_name, row.fees, reg_number);
+            });
+
+            const { error } = await supabase.from('students').insert(records.map(record => record.student));
+            if (error) {
+                status.textContent = `Bulk registration failed: ${error.message}`;
+                return;
+            }
+
+            bulkCredentials = records.map(record => record.credential);
+            document.getElementById('bulkCredentialsButton').style.display = 'inline-block';
+            document.getElementById('bulkStudentFile').value = '';
+            bulkStudentRows = [];
+            status.textContent = `${records.length} student(s) registered. Download the credentials spreadsheet to share their reg numbers and temporary passwords.`;
+            toast(`${records.length} students registered successfully.`, 'success');
+            loadAll();
+        } catch (error) {
+            status.textContent = `Bulk registration failed: ${error.message}`;
+        } finally {
+            bulkRegistrationInProgress = false;
+            button.disabled = bulkStudentRows.length === 0;
+        }
+    };
+
+    window.downloadBulkCredentials = function() {
+        if (!bulkCredentials.length) return;
+        const rows = [
+            ['Full Name', 'Class', 'Registration Number', 'Temporary Password'],
+            ...bulkCredentials.map(credential => [
+                credential.name, credential.class_name, credential.reg_number, credential.temp_password
+            ])
+        ];
+        const sheet = XLSX.utils.aoa_to_sheet(rows);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, sheet, 'Student Credentials');
+        XLSX.writeFile(workbook, 'elite-student-credentials.xlsx');
+    };
     window.updateStudentRegPreview = function() {
         const year = admissionYearForClass(
             document.getElementById('studentClass').value,

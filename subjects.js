@@ -10,5 +10,6 @@ export const SUBJECTS = [
   { code: 'BUS', name: 'Business Studies' },
   { code: 'COMP', name: 'Computer Studies' },
   { code: 'CHI', name: 'Chichewa' },
-  { code: 'RE', name: 'Religious Education' }
+  { code: 'RE', name: 'Religious Education' },
+  { code: 'LIFE', name: 'Life Skills' }
 ];

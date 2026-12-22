@@ -132,7 +132,7 @@
                 <div class="card">
                     <h3>Bulk CSV Upload</h3>
                     <p style="font-size:13px;color:var(--muted);">
-                        Columns: Reg Number, Mathematics, English, Biology, Chemistry, Physics, History, Geography, Agriculture, Business Studies, Computer Studies, Chichewa, Religious Education.
+                        Columns: Reg Number, Mathematics, English, Biology, Chemistry, Physics, History, Geography, Agriculture, Business Studies, Computer Studies, Chichewa, Religious Education, Life Skills.
                         <a href="#" onclick="downloadTemplate(event)">Download Template</a>
                     </p>
                     <input type="file" id="csvFile" accept=".csv" style="width:100%;margin-bottom:10px;">
@@ -455,7 +455,7 @@
     window.downloadTemplate = function(e) {
         e.preventDefault();
         const header = ['Reg Number', ...SUBJECT_NAMES].join(',');
-        const sample = ['ES/2026/001', '85', '78', '80', '75', '70', '82', '88', '90', '76', '84', '79', '80'].join(',');
+        const sample = ['ES/2026/001', '85', '78', '80', '75', '70', '82', '88', '90', '76', '84', '79', '80', '80'].join(',');
         const blob = new Blob([header + '\n' + sample], { type: 'text/csv' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
