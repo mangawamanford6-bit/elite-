@@ -72,6 +72,10 @@
                 <div class="grid-stats" id="stats"></div>
                 <div class="card">
                     <h3>Class List Overview</h3>
+                    <select id="studentClassFilter" onchange="renderStudents()" style="width:100%;margin-bottom:10px;">
+                        <option value="">All Classes</option>
+                        <option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option>
+                    </select>
                     <input id="searchStudent" placeholder="Search student by name or registration number..." oninput="renderStudents()" style="width:100%;margin-bottom:10px;">
                     <table>
                         <thead><tr><th>Reg No</th><th>Student</th><th>Class</th><th>Average</th></tr></thead>
@@ -349,8 +353,27 @@
         `;
 
         const eligibleStudents = students.filter(student => getApprovedTermSubjects(student).length >= MIN_TERM_SUBJECTS);
+        const classNames = ['Form 1', 'Form 2', 'Form 3', 'Form 4'];
+        const groupedStudents = classNames.map(className => {
+            const classStudents = eligibleStudents.filter(student =>
+                (student.class_name || '').toLowerCase() === className.toLowerCase()
+            );
+            return classStudents.length
+                ? `<optgroup label="${className}">${classStudents.map(student =>
+                    `<option value="${student.id}">${student.name} (${student.reg_number || '-'})</option>`
+                ).join('')}</optgroup>`
+                : '';
+        }).join('');
+        const otherStudents = eligibleStudents.filter(student =>
+            !classNames.some(className => (student.class_name || '').toLowerCase() === className.toLowerCase())
+        );
         document.getElementById('studentSelect').innerHTML = '<option value="">-- Select student --</option>' +
-            eligibleStudents.map(s => `<option value="${s.id}">${s.name} (${s.reg_number || '-'})</option>`).join('');
+            groupedStudents +
+            (otherStudents.length
+                ? `<optgroup label="Other / Unassigned">${otherStudents.map(student =>
+                    `<option value="${student.id}">${student.name} (${student.reg_number || '-'})</option>`
+                ).join('')}</optgroup>`
+                : '');
         if (!eligibleStudents.length) {
             document.getElementById('studentSelect').innerHTML = '<option value="">No students are fully registered for this term</option>';
         }
@@ -384,8 +407,10 @@
 
     window.renderStudents = function() {
         const q = (document.getElementById('searchStudent')?.value || '').toLowerCase();
+        const classFilter = document.getElementById('studentClassFilter')?.value || '';
         const filtered = students.filter(s =>
-            (s.name || '').toLowerCase().includes(q) || (s.reg_number || '').toLowerCase().includes(q)
+            (!classFilter || (s.class_name || '').toLowerCase() === classFilter.toLowerCase()) &&
+            ((s.name || '').toLowerCase().includes(q) || (s.reg_number || '').toLowerCase().includes(q))
         );
         document.getElementById('studentList').innerHTML = filtered.length
             ? filtered.map(s => {

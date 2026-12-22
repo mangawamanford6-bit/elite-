@@ -81,6 +81,10 @@
                 </div>
                 <div class="card">
                     <h3>Enrolled Students</h3>
+                    <select id="studentClassFilter" onchange="renderStudents()" style="width:100%;margin-bottom:10px;">
+                        <option value="">All Classes</option>
+                        <option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option>
+                    </select>
                     <input id="searchStudent" placeholder="Search by name or Reg Number..." oninput="renderStudents()" style="width:100%;margin-bottom:10px;">
                     <table>
                         <thead><tr><th>Photo</th><th>Reg No</th><th>Name</th><th>Class</th><th>Fees Balance</th><th>Registration</th><th>Account Status</th><th>Actions</th></tr></thead>
@@ -736,8 +740,10 @@
 
     window.renderStudents = function() {
         const q = (document.getElementById('searchStudent')?.value || '').toLowerCase();
+        const classFilter = document.getElementById('studentClassFilter')?.value || '';
         const filtered = students.filter(s =>
-            (s.name || '').toLowerCase().includes(q) || (s.reg_number || '').toLowerCase().includes(q)
+            (!classFilter || (s.class_name || '').toLowerCase() === classFilter.toLowerCase()) &&
+            ((s.name || '').toLowerCase().includes(q) || (s.reg_number || '').toLowerCase().includes(q))
         );
         document.getElementById('studentList').innerHTML = filtered.length
             ? filtered.map(s => `
