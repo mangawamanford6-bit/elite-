@@ -53,7 +53,7 @@
                     <h3>Register New Student</h3>
                     <div class="form-row">
                         <input id="studentName" placeholder="Full Name" style="flex:1;">
-                        <input id="studentReg" placeholder="Reg Number (ES/2026/001)" style="flex:1;">
+                        <input id="studentReg" placeholder="Generated registration number" style="flex:1;" readonly>
                         <select id="studentClass">
                             <option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option>
                         </select>
@@ -242,6 +242,14 @@
         const fees = Number(s.fees) || 0;
         return fees > 0 ? 'MWK ' + fees.toLocaleString() : 'Cleared';
     }
+    function nextStudentRegNumber(year, records) {
+        const pattern = new RegExp(`^elite/${year}/(\\d+)$`, 'i');
+        const highestNumber = records.reduce((highest, student) => {
+            const match = pattern.exec(student.reg_number || '');
+            return match ? Math.max(highest, Number(match[1])) : highest;
+        }, 0);
+        return `elite/${year}/${String(highestNumber + 1).padStart(2, '0')}`;
+    }
 
     window.showSection = function(id, btn) {
         document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
@@ -372,6 +380,7 @@
             return `<div class="stat-card"><div class="stat-title">${c}</div><div class="stat-value">${count}</div></div>`;
         }).join('');
 
+        document.getElementById('studentReg').value = nextStudentRegNumber(new Date().getFullYear(), students);
         renderStudents();
 
         document.getElementById('teacherList').innerHTML = teachers.length
@@ -622,10 +631,17 @@
 
     window.addStudent = async function() {
         const name = document.getElementById('studentName').value.trim();
-        const reg_number = document.getElementById('studentReg').value.trim();
         const class_name = document.getElementById('studentClass').value;
         const fees = Number(document.getElementById('studentFees').value) || 0;
-        if (!name || !reg_number) { toast('Enter name and Reg Number', 'error'); return; }
+        if (!name) { toast('Enter the student name', 'error'); return; }
+
+        const admissionYear = new Date().getFullYear();
+        const { data: existingStudents, error: lookupError } = await supabase
+            .from('students')
+            .select('reg_number')
+            .ilike('reg_number', `elite/${admissionYear}/%`);
+        if (lookupError) { toast('Could not generate a registration number: ' + lookupError.message, 'error'); return; }
+        const reg_number = nextStudentRegNumber(admissionYear, existingStudents || []);
 
         const otp = generateOTP();
         const { error } = await supabase.from('students').insert({
@@ -637,9 +653,8 @@
         });
         if (error) { toast('Error: ' + error.message, 'error'); return; }
         document.getElementById('studentName').value = '';
-        document.getElementById('studentReg').value = '';
         document.getElementById('studentFees').value = '';
-        toast(`Student registered. Temporary password: ${otp}`, 'success', 6000);
+        toast(`Student registered as ${reg_number}. Temporary password: ${otp}`, 'success', 6000);
         loadAll();
     };
 
