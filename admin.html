@@ -54,7 +54,7 @@
                     <div class="form-row">
                         <input id="studentName" placeholder="Full Name" style="flex:1;">
                         <input id="studentReg" placeholder="Generated registration number" style="flex:1;" readonly>
-                        <select id="studentClass">
+                        <select id="studentClass" onchange="updateStudentRegPreview()">
                             <option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option>
                         </select>
                         <input id="studentFees" placeholder="Fees Balance (MWK)" type="number" style="flex:1;">
@@ -242,6 +242,10 @@
         const fees = Number(s.fees) || 0;
         return fees > 0 ? 'MWK ' + fees.toLocaleString() : 'Cleared';
     }
+    function admissionYearForClass(className, currentYear) {
+        const match = /^Form ([1-4])$/i.exec(className);
+        return currentYear - (Number(match[1]) - 1);
+    }
     function nextStudentRegNumber(year, records) {
         const pattern = new RegExp(`^elite/${year}/(\\d+)$`, 'i');
         const highestNumber = records.reduce((highest, student) => {
@@ -250,6 +254,13 @@
         }, 0);
         return `elite/${year}/${String(highestNumber + 1).padStart(2, '0')}`;
     }
+    window.updateStudentRegPreview = function() {
+        const year = admissionYearForClass(
+            document.getElementById('studentClass').value,
+            new Date().getFullYear()
+        );
+        document.getElementById('studentReg').value = nextStudentRegNumber(year, students);
+    };
 
     window.showSection = function(id, btn) {
         document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
@@ -380,7 +391,7 @@
             return `<div class="stat-card"><div class="stat-title">${c}</div><div class="stat-value">${count}</div></div>`;
         }).join('');
 
-        document.getElementById('studentReg').value = nextStudentRegNumber(new Date().getFullYear(), students);
+        window.updateStudentRegPreview();
         renderStudents();
 
         document.getElementById('teacherList').innerHTML = teachers.length
@@ -635,7 +646,7 @@
         const fees = Number(document.getElementById('studentFees').value) || 0;
         if (!name) { toast('Enter the student name', 'error'); return; }
 
-        const admissionYear = new Date().getFullYear();
+        const admissionYear = admissionYearForClass(class_name, new Date().getFullYear());
         const { data: existingStudents, error: lookupError } = await supabase
             .from('students')
             .select('reg_number')
