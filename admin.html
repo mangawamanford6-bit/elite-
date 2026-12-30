@@ -142,7 +142,7 @@
                         <thead>
                             <tr>
                                 <th>Reg No</th><th>Student</th><th>Class</th><th>Average</th><th>Status</th>
-                                <th>Teacher Remark</th><th>Head Teacher Remark</th><th>Action</th>
+                                <th>Head Teacher Remark</th><th>Action</th>
                             </tr>
                         </thead>
                         <tbody id="resultsSummaryBody"></tbody>
@@ -281,7 +281,7 @@
             student: {
                 name, reg_number, class_name, fees, temp_password, must_change_password: true,
                 subject_grades: {}, payments: [], past_results: [], fee_items: [],
-                teacher_remark: '', headteacher_remark: '',
+                headteacher_remark: '',
                 registration_status: fees <= 0 ? 'Registered' : 'Pending'
             },
             credential: { name, class_name, reg_number, temp_password }
@@ -665,7 +665,6 @@
                     <td>${s.class_name || '-'}</td>
                     <td>${avg !== null ? avg + '%' : '-'}</td>
                     <td>${pass === null ? '-' : (pass ? '<span class="badge badge-pass">PASS</span>' : '<span class="badge badge-fail">FAIL</span>')}</td>
-                    <td style="max-width:180px;font-size:12px;">${s.teacher_remark || '<span style="color:var(--muted);">None</span>'}</td>
                     <td style="min-width:220px;">
                         <textarea id="ht-remark-${s.id}" rows="2" style="width:100%;font-size:12px;" placeholder="Head Teacher remark...">${s.headteacher_remark || ''}</textarea>
                     </td>
@@ -675,7 +674,7 @@
                     </td>
                 </tr>`;
             }).join('')
-            : '<tr><td colspan="8" style="color:var(--muted);">No students found.</td></tr>';
+            : '<tr><td colspan="7" style="color:var(--muted);">No students found.</td></tr>';
     }
 
     window.saveHeadRemark = async function(id) {
@@ -840,7 +839,7 @@
             name, reg_number, class_name, fees,
             temp_password: otp, must_change_password: true,
             subject_grades: {}, payments: [], past_results: [], fee_items: [],
-            teacher_remark: '', headteacher_remark: '',
+            headteacher_remark: '',
             registration_status: fees <= 0 ? 'Registered' : 'Pending'
         });
         if (error) { toast('Error: ' + error.message, 'error'); return; }

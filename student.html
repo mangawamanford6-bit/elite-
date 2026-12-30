@@ -226,10 +226,6 @@
                                 <strong>Status:</strong> <span id="resPassFail">-</span>
                             </p>
                             <div class="remark-box">
-                                <h4>Teacher's Remark</h4>
-                                <p id="resTeacherRemark">No teacher remark yet.</p>
-                            </div>
-                            <div class="remark-box">
                                 <h4>Head Teacher's Remark</h4>
                                 <p id="resHeadRemark">No head teacher remark yet.</p>
                             </div>
@@ -695,8 +691,6 @@
                 ? 'Not graded'
                 : (pass ? '<span class="badge badge-pass">PASS</span>' : '<span class="badge badge-fail">FAIL</span>');
 
-            document.getElementById('resTeacherRemark').textContent =
-                me.teacher_remark && me.teacher_remark.trim() ? me.teacher_remark : 'No teacher remark provided.';
             document.getElementById('resHeadRemark').textContent =
                 me.headteacher_remark && me.headteacher_remark.trim() ? me.headteacher_remark : 'No head teacher remark provided.';
         }
