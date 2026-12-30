@@ -3,7 +3,7 @@
 <head>
     <title>Elite Schools - Teacher Portal</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#173d31">
+    <meta name="theme-color" content="#20394c">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -201,6 +201,7 @@
 
     const SUBJECT_NAMES = SUBJECTS.map(subject => subject.name);
     let students = [], announcements = [], me = null, academics = { term: 'Term 1, 2026' };
+    let teacherRemarkManuallyEdited = false;
 
     function getApprovedTermSubjects(student) {
         const registration = getTermRegistration(student, academics.term || 'Term 1, 2026');
@@ -234,6 +235,43 @@
         if (vals.length === 0) return null;
         return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
     }
+    function generatedTeacherRemark(grades) {
+        const scored = Object.entries(grades).filter(([, mark]) =>
+            mark !== '' && Number.isFinite(Number(mark)) && Number(mark) >= 0 && Number(mark) <= 100
+        ).map(([subject, mark]) => ({ subject, mark: Number(mark) }));
+        if (!scored.length) return 'Enter marks to generate a teacher remark.';
+
+        const average = Math.round(scored.reduce((sum, item) => sum + item.mark, 0) / scored.length);
+        const strongest = scored.slice().sort((a, b) => b.mark - a.mark)[0];
+        const weakest = scored.slice().sort((a, b) => a.mark - b.mark)[0];
+        if (average >= 80) {
+            return `An excellent term, averaging ${average}% across ${scored.length} graded subject(s). ${strongest.subject} is a particular strength; maintain this standard.`;
+        }
+        if (average >= 70) {
+            return `Very good progress this term, with an average of ${average}%. Build on the strong work in ${strongest.subject} and keep revising consistently.`;
+        }
+        if (average >= 60) {
+            return `A steady effort this term, averaging ${average}%. Keep building on ${strongest.subject} and give extra attention to ${weakest.subject}.`;
+        }
+        if (average >= 50) {
+            return `A satisfactory effort this term, averaging ${average}%. Regular practice, especially in ${weakest.subject}, can help improve the next results.`;
+        }
+        return `More consistent study is needed to improve this term's average of ${average}%. Please focus on ${weakest.subject} and seek help when needed.`;
+    }
+    window.updateTeacherRemarkPreview = function() {
+        if (teacherRemarkManuallyEdited) return;
+        const grades = {};
+        document.querySelectorAll('#gradePanel .subject-row').forEach(row => {
+            const subject = row.querySelector('label').textContent.trim();
+            const value = row.querySelector('input').value.trim();
+            if (value !== '') grades[subject] = Number(value);
+        });
+        const remark = document.getElementById('teacherRemarkInput');
+        if (remark) remark.value = generatedTeacherRemark(grades);
+    };
+    window.markTeacherRemarkEdited = function() {
+        teacherRemarkManuallyEdited = true;
+    };
 
     window.showSection = function(id, btn) {
         document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
@@ -435,6 +473,10 @@
             return;
         }
         const sg = s.subject_grades || {};
+        teacherRemarkManuallyEdited = false;
+        const existingGrades = Object.fromEntries(subjects
+            .filter(sub => sg[sub] !== undefined && sg[sub] !== '')
+            .map(sub => [sub, Number(sg[sub])]));
         document.getElementById('gradePanel').innerHTML = `
             <div>
                 <h4 style="margin:0 0 8px;">${s.name} — ${s.class_name || ''} (${s.reg_number || ''})</h4>
@@ -443,12 +485,12 @@
                         <div class="subject-row">
                             <label>${sub}</label>
                             <input id="grade-${sub.replace(/\s+/g,'-')}" type="number" min="0" max="100"
-                                value="${sg[sub] !== undefined ? sg[sub] : ''}" placeholder="0-100">
+                                value="${sg[sub] !== undefined ? sg[sub] : ''}" placeholder="0-100" oninput="updateTeacherRemarkPreview()">
                         </div>`).join('')}
                 </div>
                 <div style="margin-top:14px;">
-                    <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Teacher's Remark for ${s.name}:</label>
-                    <textarea id="teacherRemarkInput" rows="2" style="width:100%;" placeholder="e.g. Good progress this term. Keep working hard!">${s.teacher_remark || ''}</textarea>
+                    <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Auto-generated teacher remark for ${s.name} (editable):</label>
+                    <textarea id="teacherRemarkInput" rows="2" style="width:100%;" oninput="markTeacherRemarkEdited()">${s.teacher_remark || generatedTeacherRemark(existingGrades)}</textarea>
                 </div>
                 <button class="primary" style="margin-top:12px;" onclick="saveGrades(${s.id})">Save Grades &amp; Remark</button>
             </div>
@@ -464,15 +506,25 @@
             return;
         }
         const sg = {};
+        let invalidMark = false;
         subjects.forEach(sub => {
             const el = document.getElementById('grade-' + sub.replace(/\s+/g,'-'));
             const val = el ? el.value.trim() : '';
-            if (val !== '') sg[sub] = Number(val);
+            if (val !== '') {
+                const mark = Number(val);
+                if (!Number.isFinite(mark) || mark < 0 || mark > 100) {
+                    invalidMark = true;
+                    return;
+                }
+                sg[sub] = mark;
+            }
         });
+        if (invalidMark) { toast('Marks must be between 0 and 100.', 'error'); return; }
         const remarkEl = document.getElementById('teacherRemarkInput');
-        const teacher_remark = remarkEl ? remarkEl.value.trim() : (s.teacher_remark || '');
+        const teacher_remark = remarkEl ? remarkEl.value.trim() || generatedTeacherRemark(sg) : generatedTeacherRemark(sg);
 
-        await supabase.from('students').update({ subject_grades: sg, teacher_remark }).eq('id', id);
+        const { error } = await supabase.from('students').update({ subject_grades: sg, teacher_remark }).eq('id', id);
+        if (error) { toast(error.message, 'error'); return; }
         toast('Grades and teacher remark saved for ' + s.name, 'success');
         loadAll();
     };
@@ -511,9 +563,15 @@
             headers.forEach((h, idx) => {
                 if (idx === 0 || !selectedSubjects.includes(h)) return;
                 const val = row[idx];
-                if (val !== undefined && val !== '' && !isNaN(val)) sg[h] = Number(val);
+                if (val !== undefined && val !== '' && !isNaN(val) && Number(val) >= 0 && Number(val) <= 100) sg[h] = Number(val);
             });
-            await supabase.from('students').update({ subject_grades: sg }).eq('id', student.id);
+            const update = { subject_grades: sg };
+            if (Object.keys(sg).length) update.teacher_remark = generatedTeacherRemark(sg);
+            const { error } = await supabase.from('students').update(update).eq('id', student.id);
+            if (error) {
+                toast(`Could not update ${student.name}: ${error.message}`, 'error');
+                continue;
+            }
             updated++;
         }
         status.textContent = `Updated grades for ${updated} student(s).`;
