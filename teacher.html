@@ -36,7 +36,7 @@
         <button class="nav-item" onclick="showSection('announcements', this)"><span class="nav-icon">📢</span> Announcements</button>
         <button class="nav-item" onclick="showSection('settings', this)"><span class="nav-icon">⚙️</span> Settings</button>
         <button class="nav-item" onclick="toggleNotif()"><span class="nav-icon">📢</span> View Announcements <span class="notif-dot" id="notifCount">0</span></button>
-        <button class="nav-item" onclick="installApp()"><span class="nav-icon">📲</span> Install App</button>
+        <button class="nav-item" data-install-button onclick="installApp()"><span class="nav-icon">📲</span> Install App</button>
         <div class="sidebar-footer">© 2026 Elite Schools.<br>All Rights Reserved.</div>
     </aside>
 
@@ -102,7 +102,7 @@
                     <table>
                         <tr><td style="width:220px;color:var(--muted);">Full Name</td><td id="profName">-</td></tr>
                         <tr><td style="color:var(--muted);">Registration Number</td><td id="profReg">-</td></tr>
-                        <tr><td style="color:var(--muted);">Subject / Department</td><td id="profSubject">-</td></tr>
+                        <tr><td style="color:var(--muted);">Assigned Teaching Subject(s)</td><td id="profSubject">-</td></tr>
                         <tr><td style="color:var(--muted);">Role</td><td>Teaching Staff</td></tr>
                     </table>
                     <h3 style="margin-top:20px;">Update Personal Information</h3>
@@ -125,18 +125,18 @@
             <section id="sec-grading" class="page-section">
                 <h2>Grade Entry</h2>
                 <div class="card">
-                    <h3>Individual Subject Grading &amp; Remark</h3>
+                    <h3>Assigned Subject Grading &amp; Remark</h3>
                     <select id="studentSelect" onchange="openGrades(this.value)" style="width:100%;max-width:340px;margin-bottom:12px;">
                         <option value="">-- Select student --</option>
                     </select>
                     <div id="gradePanel">
-                        <p style="color:var(--muted);">Select a student above to enter or edit subject grades and teacher remark.</p>
+                        <p style="color:var(--muted);">Select a student to enter grades only for your assigned teaching subject(s).</p>
                     </div>
                 </div>
                 <div class="card">
                     <h3>Bulk CSV Upload</h3>
                     <p style="font-size:13px;color:var(--muted);">
-                        Columns: Reg Number, Mathematics, English, Biology, Chemistry, Physics, History, Geography, Agriculture, Business Studies, Computer Studies, Chichewa, Religious Education, Life Skills.
+                        Columns: Reg Number and your assigned subject(s). Use the template to get the exact subject names.
                         <a href="#" onclick="downloadTemplate(event)">Download Template</a>
                     </p>
                     <input type="file" id="csvFile" accept=".csv" style="width:100%;margin-bottom:10px;">
@@ -173,7 +173,7 @@
                 <div class="card" style="max-width:520px;">
                     <h3>Install Application</h3>
                     <p style="font-size:13px;color:var(--muted);">Install Elite Schools Portal on Android or iPhone.</p>
-                    <button class="primary" style="margin-top:8px;" onclick="installApp()">Install / Add to Home Screen</button>
+                    <button class="primary" data-install-button style="margin-top:8px;" onclick="installApp()">Install / Add to Home Screen</button>
                 </div>
             </section>
         </div>
@@ -202,6 +202,8 @@
     const SUBJECT_NAMES = SUBJECTS.map(subject => subject.name);
     let students = [], announcements = [], me = null, academics = { term: 'Term 1, 2026' };
     let teacherRemarkManuallyEdited = false;
+    let teacherGradesChanged = false;
+    let activeGradeBase = {};
 
     function getApprovedTermSubjects(student) {
         const registration = getTermRegistration(student, academics.term || 'Term 1, 2026');
@@ -212,6 +214,21 @@
             new Set(selected).size !== selected.length ||
             selected.some(subject => !knownSubjects.has(subject))) return [];
         return SUBJECT_NAMES.filter(subject => selected.includes(subject));
+    }
+    function getAssignedTeacherSubjects() {
+        const selected = (me && typeof me.subject === 'string' ? me.subject : '')
+            .split(',')
+            .map(subject => subject.trim().toLowerCase())
+            .filter(Boolean);
+        const knownSubjects = new Map(SUBJECT_NAMES.map(subject => [subject.toLowerCase(), subject]));
+        const normalized = selected.map(subject => knownSubjects.get(subject));
+        if (!selected.length || normalized.some(subject => !subject)) return [];
+        const assigned = new Set(normalized);
+        return SUBJECT_NAMES.filter(subject => assigned.has(subject));
+    }
+    function getGradeableSubjects(student) {
+        const assigned = new Set(getAssignedTeacherSubjects());
+        return getApprovedTermSubjects(student).filter(subject => assigned.has(subject));
     }
 
     function isForm34(s) {
@@ -259,12 +276,14 @@
         return `More consistent study is needed to improve this term's average of ${average}%. Please focus on ${weakest.subject} and seek help when needed.`;
     }
     window.updateTeacherRemarkPreview = function() {
+        teacherGradesChanged = true;
         if (teacherRemarkManuallyEdited) return;
-        const grades = {};
+        const grades = { ...activeGradeBase };
         document.querySelectorAll('#gradePanel .subject-row').forEach(row => {
             const subject = row.querySelector('label').textContent.trim();
             const value = row.querySelector('input').value.trim();
-            if (value !== '') grades[subject] = Number(value);
+            if (value === '') delete grades[subject];
+            else grades[subject] = Number(value);
         });
         const remark = document.getElementById('teacherRemarkInput');
         if (remark) remark.value = generatedTeacherRemark(grades);
@@ -383,14 +402,17 @@
             document.getElementById('dashSubMeta').textContent = `${me.subject || 'Teaching Staff'} • Reg: ${me.reg_number || '-'}`;
         }
 
+        const assignedSubjects = getAssignedTeacherSubjects();
         const graded = students.filter(s => averageMark(s) !== null).length;
         document.getElementById('stats').innerHTML = `
             <div class="stat-card"><div class="stat-title">Total Students</div><div class="stat-value">${students.length}</div></div>
             <div class="stat-card"><div class="stat-title">Graded Students</div><div class="stat-value">${graded}</div></div>
-            <div class="stat-card"><div class="stat-title">Subjects</div><div class="stat-value">${SUBJECT_NAMES.length}</div></div>
+            <div class="stat-card"><div class="stat-title">My Subjects</div><div class="stat-value">${assignedSubjects.length}</div></div>
         `;
 
-        const eligibleStudents = students.filter(student => getApprovedTermSubjects(student).length >= MIN_TERM_SUBJECTS);
+        const eligibleStudents = assignedSubjects.length
+            ? students.filter(student => getGradeableSubjects(student).length > 0)
+            : [];
         const classNames = ['Form 1', 'Form 2', 'Form 3', 'Form 4'];
         const groupedStudents = classNames.map(className => {
             const classStudents = eligibleStudents.filter(student =>
@@ -412,8 +434,10 @@
                     `<option value="${student.id}">${student.name} (${student.reg_number || '-'})</option>`
                 ).join('')}</optgroup>`
                 : '');
-        if (!eligibleStudents.length) {
-            document.getElementById('studentSelect').innerHTML = '<option value="">No students are fully registered for this term</option>';
+        if (!assignedSubjects.length) {
+            document.getElementById('studentSelect').innerHTML = '<option value="">No valid teaching subject assigned — contact administration</option>';
+        } else if (!eligibleStudents.length) {
+            document.getElementById('studentSelect').innerHTML = '<option value="">No registered students take your subject(s)</option>';
         }
 
         const annHtml = announcements.length
@@ -467,16 +491,15 @@
         if (!id) return;
         const s = students.find(x => x.id === Number(id));
         if (!s) return;
-        const subjects = getApprovedTermSubjects(s);
-        if (subjects.length < MIN_TERM_SUBJECTS) {
-            toast('This student needs an approved term registration with at least 6 subjects.', 'error');
+        const subjects = getGradeableSubjects(s);
+        if (!subjects.length) {
+            toast('This student is not registered for your assigned teaching subject(s).', 'error');
             return;
         }
         const sg = s.subject_grades || {};
         teacherRemarkManuallyEdited = false;
-        const existingGrades = Object.fromEntries(subjects
-            .filter(sub => sg[sub] !== undefined && sg[sub] !== '')
-            .map(sub => [sub, Number(sg[sub])]));
+        teacherGradesChanged = false;
+        activeGradeBase = { ...sg };
         document.getElementById('gradePanel').innerHTML = `
             <div>
                 <h4 style="margin:0 0 8px;">${s.name} — ${s.class_name || ''} (${s.reg_number || ''})</h4>
@@ -490,7 +513,7 @@
                 </div>
                 <div style="margin-top:14px;">
                     <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Auto-generated teacher remark for ${s.name} (editable):</label>
-                    <textarea id="teacherRemarkInput" rows="2" style="width:100%;" oninput="markTeacherRemarkEdited()">${s.teacher_remark || generatedTeacherRemark(existingGrades)}</textarea>
+                    <textarea id="teacherRemarkInput" rows="2" style="width:100%;" oninput="markTeacherRemarkEdited()">${s.teacher_remark || generatedTeacherRemark(activeGradeBase)}</textarea>
                 </div>
                 <button class="primary" style="margin-top:12px;" onclick="saveGrades(${s.id})">Save Grades &amp; Remark</button>
             </div>
@@ -500,28 +523,47 @@
     window.saveGrades = async function(id) {
         const s = students.find(x => x.id === id);
         if (!s) return;
-        const subjects = getApprovedTermSubjects(s);
-        if (subjects.length < MIN_TERM_SUBJECTS) {
-            toast('This student needs an approved term registration with at least 6 subjects.', 'error');
+        const subjects = getGradeableSubjects(s);
+        if (!subjects.length) {
+            toast('This student is not registered for your assigned teaching subject(s).', 'error');
             return;
         }
-        const sg = {};
+        const gradeUpdates = {};
         let invalidMark = false;
         subjects.forEach(sub => {
             const el = document.getElementById('grade-' + sub.replace(/\s+/g,'-'));
             const val = el ? el.value.trim() : '';
-            if (val !== '') {
-                const mark = Number(val);
-                if (!Number.isFinite(mark) || mark < 0 || mark > 100) {
-                    invalidMark = true;
-                    return;
-                }
-                sg[sub] = mark;
+            if (val === '') {
+                gradeUpdates[sub] = null;
+                return;
             }
+            const mark = Number(val);
+            if (!Number.isFinite(mark) || mark < 0 || mark > 100) {
+                invalidMark = true;
+                return;
+            }
+            gradeUpdates[sub] = mark;
         });
         if (invalidMark) { toast('Marks must be between 0 and 100.', 'error'); return; }
+
+        const { data: latestStudent, error: loadError } = await supabase
+            .from('students').select('subject_grades').eq('id', id).maybeSingle();
+        if (loadError) { toast(loadError.message, 'error'); return; }
+        if (!latestStudent) { toast('Student record could not be found.', 'error'); return; }
+        const sg = { ...(latestStudent.subject_grades || {}) };
+        Object.entries(gradeUpdates).forEach(([subject, mark]) => {
+            if (mark === null) delete sg[subject];
+            else sg[subject] = mark;
+        });
+
         const remarkEl = document.getElementById('teacherRemarkInput');
-        const teacher_remark = remarkEl ? remarkEl.value.trim() || generatedTeacherRemark(sg) : generatedTeacherRemark(sg);
+        const teacher_remark = !remarkEl
+            ? generatedTeacherRemark(sg)
+            : teacherRemarkManuallyEdited
+                ? remarkEl.value.trim() || generatedTeacherRemark(sg)
+                : teacherGradesChanged
+                    ? generatedTeacherRemark(sg)
+                    : remarkEl.value.trim() || generatedTeacherRemark(sg);
 
         const { error } = await supabase.from('students').update({ subject_grades: sg, teacher_remark }).eq('id', id);
         if (error) { toast(error.message, 'error'); return; }
@@ -531,8 +573,10 @@
 
     window.downloadTemplate = function(e) {
         e.preventDefault();
-        const header = ['Reg Number', ...SUBJECT_NAMES].join(',');
-        const sample = ['ES/2026/001', '85', '78', '80', '75', '70', '82', '88', '90', '76', '84', '79', '80', '80'].join(',');
+        const assignedSubjects = getAssignedTeacherSubjects();
+        if (!assignedSubjects.length) { toast('No valid teaching subject is assigned to your account.', 'error'); return; }
+        const header = ['Reg Number', ...assignedSubjects].join(',');
+        const sample = ['ES/2026/001', ...assignedSubjects.map(() => '85')].join(',');
         const blob = new Blob([header + '\n' + sample], { type: 'text/csv' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -544,12 +588,22 @@
         const file = document.getElementById('csvFile').files[0];
         const status = document.getElementById('uploadStatus');
         if (!file) { toast('Choose a CSV file first', 'error'); return; }
+        const assignedSubjects = getAssignedTeacherSubjects();
+        if (!assignedSubjects.length) { toast('No valid teaching subject is assigned to your account.', 'error'); return; }
         const text = await file.text();
         const lines = text.trim().split(/\r?\n/);
         if (lines.length < 2) { toast('CSV is empty', 'error'); return; }
 
         const headers = lines[0].split(',').map(h => h.trim());
+        const csvSubjects = assignedSubjects.filter(subject =>
+            headers.some(header => header.toLowerCase() === subject.toLowerCase())
+        );
+        if (!csvSubjects.length) {
+            toast('CSV must include a column for your assigned teaching subject(s). Download the template and try again.', 'error');
+            return;
+        }
         let updated = 0;
+        let failed = 0;
 
         for (let i = 1; i < lines.length; i++) {
             const row = lines[i].split(',').map(c => c.trim());
@@ -557,25 +611,54 @@
             const student = students.find(s => (s.reg_number || '').toLowerCase() === row[0].toLowerCase());
             if (!student) continue;
 
-            const selectedSubjects = getApprovedTermSubjects(student);
-            if (selectedSubjects.length < MIN_TERM_SUBJECTS) continue;
-            const sg = {};
-            headers.forEach((h, idx) => {
-                if (idx === 0 || !selectedSubjects.includes(h)) return;
-                const val = row[idx];
-                if (val !== undefined && val !== '' && !isNaN(val) && Number(val) >= 0 && Number(val) <= 100) sg[h] = Number(val);
+            const selectedSubjects = getGradeableSubjects(student);
+            if (!selectedSubjects.length) continue;
+            const { data: latestStudent, error: loadError } = await supabase
+                .from('students').select('subject_grades').eq('id', student.id).maybeSingle();
+            if (loadError || !latestStudent) {
+                failed++;
+                toast(`Could not load current grades for ${student.name}${loadError ? ': ' + loadError.message : '.'}`, 'error');
+                continue;
+            }
+            const sg = { ...(latestStudent.subject_grades || {}) };
+            let hasGrade = false;
+            let invalidMark = false;
+            csvSubjects.forEach(subject => {
+                if (!selectedSubjects.includes(subject)) return;
+                const index = headers.findIndex(header => header.toLowerCase() === subject.toLowerCase());
+                const val = row[index];
+                if (val === undefined || val === '') return;
+                const mark = Number(val);
+                if (!Number.isFinite(mark) || mark < 0 || mark > 100) {
+                    invalidMark = true;
+                    return;
+                }
+                sg[subject] = mark;
+                hasGrade = true;
             });
-            const update = { subject_grades: sg };
-            if (Object.keys(sg).length) update.teacher_remark = generatedTeacherRemark(sg);
+            if (invalidMark) {
+                failed++;
+                toast(`Invalid mark in the CSV row for ${student.name}. Marks must be between 0 and 100.`, 'error');
+                continue;
+            }
+            if (!hasGrade) continue;
+            const update = { subject_grades: sg, teacher_remark: generatedTeacherRemark(sg) };
             const { error } = await supabase.from('students').update(update).eq('id', student.id);
             if (error) {
+                failed++;
                 toast(`Could not update ${student.name}: ${error.message}`, 'error');
                 continue;
             }
             updated++;
         }
-        status.textContent = `Updated grades for ${updated} student(s).`;
-        toast(`Updated grades for ${updated} student(s).`, 'success');
+        if (!updated && !failed) {
+            status.textContent = 'No grades were updated. Check student registration and enter a mark for your assigned subject(s).';
+            toast('No grades were updated. Check student registration and the assigned subject column.', 'info');
+            return;
+        }
+        status.textContent = `Updated grades for ${updated} student(s).${failed ? ` ${failed} update(s) failed.` : ''}`;
+        if (failed) toast(`Updated ${updated} student(s); ${failed} update(s) failed.`, 'error');
+        else toast(`Updated grades for ${updated} student(s).`, 'success');
         loadAll();
     };
 

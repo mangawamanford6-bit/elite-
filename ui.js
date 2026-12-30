@@ -116,8 +116,36 @@ export function initOfflineBanner() {
 }
 
 let deferredPrompt = null;
+const INSTALLED_APP_KEY = 'eliteSchoolsAppInstalled';
+
+function isAppInstalled() {
+  const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+  return localStorage.getItem(INSTALLED_APP_KEY) === 'true' || standalone || navigator.standalone === true;
+}
+
+function syncInstallButtons() {
+  const installed = isAppInstalled();
+  document.querySelectorAll('[data-install-button]').forEach(button => {
+    button.hidden = installed;
+  });
+}
+
+function markAppInstalled() {
+  localStorage.setItem(INSTALLED_APP_KEY, 'true');
+  syncInstallButtons();
+  const modal = document.getElementById('installModal');
+  if (modal) modal.classList.remove('open');
+}
+
+syncInstallButtons();
+window.addEventListener('appinstalled', markAppInstalled);
+window.addEventListener('storage', event => {
+  if (event.key === INSTALLED_APP_KEY || event.key === null) syncInstallButtons();
+});
+
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
+  if (isAppInstalled()) return;
   deferredPrompt = e;
 });
 
@@ -137,27 +165,38 @@ function ensureInstallModal() {
         <p style="color:var(--muted);font-size:12px;">Open this link directly in Chrome or Safari — not inside WhatsApp or Facebook in-app browser.</p>
       </div>
       <div class="modal-actions">
-        <button class="primary" id="installNativeBtn" style="display:none;">Install Now</button>
+        <button class="primary" id="installNativeBtn" data-install-button style="display:none;">Install Now</button>
+        <button class="secondary" id="installManualDoneBtn">I've added it to my Home Screen</button>
         <button class="secondary" id="installCloseBtn">Close</button>
       </div>
     </div>`;
   document.body.appendChild(d);
+  syncInstallButtons();
   d.addEventListener('mousedown', e => { if (e.target === d) d.classList.remove('open'); });
   d.querySelector('#installCloseBtn').onclick = () => d.classList.remove('open');
+  d.querySelector('#installManualDoneBtn').onclick = markAppInstalled;
   d.querySelector('#installNativeBtn').onclick = async () => {
     if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
+    const prompt = deferredPrompt;
+    prompt.prompt();
+    const { outcome } = await prompt.userChoice;
     deferredPrompt = null;
     d.classList.remove('open');
+    if (outcome === 'accepted') markAppInstalled();
   };
 }
 
 export async function installApp() {
+  if (isAppInstalled()) {
+    syncInstallButtons();
+    return;
+  }
   if (deferredPrompt) {
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
+    const prompt = deferredPrompt;
+    prompt.prompt();
+    const { outcome } = await prompt.userChoice;
     deferredPrompt = null;
+    if (outcome === 'accepted') markAppInstalled();
     return;
   }
   ensureInstallModal();

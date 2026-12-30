@@ -59,7 +59,7 @@
         <button class="nav-item" id="nav-results" onclick="showSection('results', this)"><span class="nav-icon">🕒</span> My Released Results</button>
         <button class="nav-item" onclick="showSection('settings', this)"><span class="nav-icon">⚙️</span> Settings</button>
         <button class="nav-item" onclick="toggleNotif()"><span class="nav-icon">📢</span> View Announcements <span class="notif-dot" id="notifCount">0</span></button>
-        <button class="nav-item" onclick="installApp()"><span class="nav-icon">📲</span> Install App</button>
+        <button class="nav-item" data-install-button onclick="installApp()"><span class="nav-icon">📲</span> Install App</button>
         <div class="sidebar-footer">© 2026 Elite Schools.<br>All Rights Reserved.</div>
     </aside>
 
@@ -213,12 +213,12 @@
                                 <thead><tr><th>Subject</th><th>Mark (%)</th><th>Grade</th></tr></thead>
                                 <tbody id="currentResultsBody"></tbody>
                             </table>
-                            <div class="results-points">
+                            <div id="bestSixPointsSummary" class="results-points" style="display:none;">
                                 <div>
                                     <span class="results-points-label">Best 6 subject points</span>
                                     <strong class="results-points-value" id="resBestSixPoints">-</strong>
                                 </div>
-                                <span class="results-points-note">Sum of the six strongest grades. Lower is stronger; Forms 1–2: A=1, B=2, C=3, D=4, F=5.</span>
+                                <span class="results-points-note">Sum of the six strongest Form 3–4 grades. Lower totals are stronger.</span>
                             </div>
                             <p style="margin-top:12px;">
                                 <strong>Overall Average:</strong> <span id="resAverage">-</span> &nbsp;|&nbsp;
@@ -260,7 +260,7 @@
                 <div class="card" style="max-width:520px;">
                     <h3>Install Application</h3>
                     <p style="font-size:13px;color:var(--muted);">Install Elite Schools Portal on Android or iPhone.</p>
-                    <button class="primary" style="margin-top:8px;" onclick="installApp()">Install / Add to Home Screen</button>
+                    <button class="primary" data-install-button style="margin-top:8px;" onclick="installApp()">Install / Add to Home Screen</button>
                 </div>
             </section>
         </div>
@@ -309,14 +309,14 @@
         return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
     }
     function bestSixPoints(s, subjectNames) {
+        if (!isForm34(s)) return null;
         const grades = s.subject_grades || {};
-        const letterPoints = { A: 1, B: 2, C: 3, D: 4, F: 5 };
         const scored = subjectNames.map(name => {
             const mark = grades[name];
             const numericMark = Number(mark);
             if (mark === undefined || mark === null || mark === '' || !Number.isFinite(numericMark) || numericMark < 0 || numericMark > 100) return null;
             const grade = convertMark(numericMark, s);
-            const points = isForm34(s) ? Number(grade) : letterPoints[grade];
+            const points = Number(grade);
             return Number.isFinite(points) ? { mark: numericMark, points } : null;
         }).filter(Boolean).sort((a, b) => a.points - b.points || b.mark - a.mark).slice(0, 6);
         return {
@@ -680,10 +680,14 @@
                 }).join('')
                 : '<tr><td colspan="3" style="color:var(--muted);">No subjects are registered for this term.</td></tr>';
 
-            const points = bestSixPoints(me, resultSubjects.map(subject => subject.name));
-            document.getElementById('resBestSixPoints').textContent = points.total === null
-                ? `Awaiting six graded subjects (${points.count}/6)`
-                : points.total + ' points';
+            const pointsSummary = document.getElementById('bestSixPointsSummary');
+            pointsSummary.style.display = isForm34(me) ? 'flex' : 'none';
+            if (isForm34(me)) {
+                const points = bestSixPoints(me, resultSubjects.map(subject => subject.name));
+                document.getElementById('resBestSixPoints').textContent = points.total === null
+                    ? `Awaiting six graded subjects (${points.count}/6)`
+                    : points.total + ' points';
+            }
             document.getElementById('resAverage').textContent = avgDisplay;
             document.getElementById('resRank').textContent = getClassRank(me);
             const pass = avg === null ? null : avg >= 50;

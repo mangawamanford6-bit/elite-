@@ -24,7 +24,7 @@
         <button class="nav-item" onclick="showSection('finance', this)"><span class="nav-icon">💰</span> Finance &amp; Invoices</button>
         <button class="nav-item" onclick="showSection('announcements', this)"><span class="nav-icon">📢</span> Announcements</button>
         <button class="nav-item" onclick="showSection('settings', this)"><span class="nav-icon">⚙️</span> System Settings</button>
-        <button class="nav-item" onclick="installApp()"><span class="nav-icon">📲</span> Install App</button>
+        <button class="nav-item" data-install-button onclick="installApp()"><span class="nav-icon">📲</span> Install App</button>
         <div class="sidebar-footer">© 2026 Elite Schools.<br>All Rights Reserved.</div>
     </aside>
 
@@ -100,7 +100,7 @@
                     <div class="form-row">
                         <input id="teacherName" placeholder="Full Name" style="flex:1;">
                         <input id="teacherReg" placeholder="Reg Number (TR/2026/001)" style="flex:1;">
-                        <input id="teacherSubject" placeholder="Subject / Department" style="flex:1;">
+                        <input id="teacherSubject" placeholder="Teaching subject(s), comma-separated (e.g. Mathematics, English)" style="flex:1;">
                         <button class="primary" onclick="addTeacher()">Register Teacher</button>
                     </div>
                 </div>
@@ -195,7 +195,7 @@
                 <div class="card" style="max-width:520px;">
                     <h3>Application</h3>
                     <p style="font-size:13px;color:var(--muted);">Install the Elite Schools Portal on Android or iPhone.</p>
-                    <button class="primary" style="margin-top:8px;" onclick="installApp()">Install / Add to Home Screen</button>
+                    <button class="primary" data-install-button style="margin-top:8px;" onclick="installApp()">Install / Add to Home Screen</button>
                 </div>
             </section>
         </div>
@@ -581,6 +581,7 @@
                     <td>${t.subject || '-'}</td>
                     <td>${t.temp_password ? `<span class="badge badge-info">OTP: ${t.temp_password}</span>` : '<span class="badge badge-pass">Active</span>'}</td>
                     <td>
+                        <button class="secondary" onclick="editTeacherSubjects(${t.id})">Edit Subject(s)</button>
                         <button class="secondary" onclick="resetOTP('teachers', ${t.id})">Reset OTP</button>
                         <button class="danger" onclick="deleteItem('teachers', ${t.id})">Delete</button>
                     </td>
@@ -852,8 +853,9 @@
     window.addTeacher = async function() {
         const name = document.getElementById('teacherName').value.trim();
         const reg_number = document.getElementById('teacherReg').value.trim();
-        const subject = document.getElementById('teacherSubject').value.trim();
+        const subject = normalizeTeacherSubjects(document.getElementById('teacherSubject').value);
         if (!name || !reg_number) { toast('Enter name and Reg Number', 'error'); return; }
+        if (!subject) { toast('Enter one or more valid teaching subjects, separated by commas.', 'error'); return; }
         const otp = generateOTP();
         const { error } = await supabase.from('teachers').insert({
             name, reg_number, subject, temp_password: otp, must_change_password: true
@@ -863,6 +865,34 @@
         document.getElementById('teacherReg').value = '';
         document.getElementById('teacherSubject').value = '';
         toast(`Teacher registered. Temporary password: ${otp}`, 'success', 6000);
+        loadAll();
+    };
+
+    function normalizeTeacherSubjects(value) {
+        const selected = String(value || '').split(',').map(subject => subject.trim()).filter(Boolean);
+        const knownSubjects = new Map(SUBJECTS.map(subject => [subject.name.toLowerCase(), subject.name]));
+        const normalized = selected.map(subject => knownSubjects.get(subject.toLowerCase()));
+        if (!selected.length || normalized.some(subject => !subject) || new Set(normalized).size !== normalized.length) return '';
+        return normalized.join(', ');
+    }
+
+    window.editTeacherSubjects = async function(id) {
+        const teacher = teachers.find(item => item.id === id);
+        if (!teacher) return;
+        const result = await formDialog('Teaching Subjects — ' + teacher.name, [
+            {
+                name: 'subject',
+                label: 'Enter exact subject names separated by commas',
+                placeholder: 'Mathematics, English',
+                value: teacher.subject || ''
+            }
+        ], 'Save');
+        if (!result) return;
+        const subject = normalizeTeacherSubjects(result.subject);
+        if (!subject) { toast('Enter valid subject names separated by commas.', 'error'); return; }
+        const { error } = await supabase.from('teachers').update({ subject }).eq('id', id);
+        if (error) { toast(error.message, 'error'); return; }
+        toast('Teaching subjects updated.', 'success');
         loadAll();
     };
 
