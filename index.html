@@ -60,14 +60,14 @@
                 <option value="teacher">Teacher</option>
                 <option value="admin">Administrator</option>
             </select>
-            <button class="primary" onclick="login()">Sign In</button>
+            <button class="primary" onclick="if (typeof window.login === 'function') { window.login().catch(error => { console.error('Sign-in failed:', error); document.getElementById('statusMsg').textContent = 'Sign-in failed: ' + (error.message || 'Please try again.'); }); } else { document.getElementById('statusMsg').textContent = 'Sign-in is unavailable because portal scripts did not load. Refresh the page or contact administration.'; }">Sign In</button>
             <div id="statusMsg"></div>
 
             <div id="changePassBox">
                 <h3>Set Your New Password</h3>
                 <input type="password" id="newPass" placeholder="New Password (min 8 characters)">
                 <input type="password" id="confirmPass" placeholder="Confirm New Password">
-                <button class="primary" onclick="saveNewPassword()">Save Password &amp; Continue</button>
+                <button class="primary" onclick="if (typeof window.saveNewPassword === 'function') { window.saveNewPassword().catch(error => { console.error('Password update failed:', error); document.getElementById('statusMsg').textContent = 'Password update failed: ' + (error.message || 'Please try again.'); }); } else { document.getElementById('statusMsg').textContent = 'Password update is unavailable because portal scripts did not load. Refresh the page.'; }">Save Password &amp; Continue</button>
             </div>
         </div>
 
