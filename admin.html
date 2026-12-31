@@ -221,7 +221,7 @@
     import { getTermRegistration, MIN_TERM_SUBJECTS, updateTermRegistration } from './term-registration.js';
     import './theme.js';
     import './icons.js';
-    import { installApp, initOfflineBanner, toast, confirmDialog, formDialog } from './ui.js';
+    import { installApp, initOfflineBanner, toast, alertDialog, confirmDialog, formDialog } from './ui.js';
 
     requireRole('admin');
     initOfflineBanner();
@@ -964,7 +964,8 @@
         }
         const { error } = await supabase.from(table).update(update).eq('id', id);
         if (error) { toast('Could not reset the temporary password: ' + error.message, 'error'); return; }
-        toast('New temporary password: ' + otp, 'success', 6000);
+        const accountType = table === 'students' ? 'student' : 'teacher';
+        await alertDialog('Temporary password reset', `Temporary password: ${otp}. Share it securely with the ${accountType}. It is shown only once; if it is lost before use, reset it again.`);
         loadAll();
     };
 
