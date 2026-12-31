@@ -261,7 +261,7 @@
                 <div class="card" style="max-width:520px;">
                     <h3>Change Password</h3>
                     <div class="form-row"><input type="password" id="oldPass" placeholder="Current Password" style="flex:1;"></div>
-                    <div class="form-row"><input type="password" id="newPass" placeholder="New Password (min 6)" style="flex:1;"></div>
+                    <div class="form-row"><input type="password" id="newPass" placeholder="New Password (min 8)" style="flex:1;"></div>
                     <div class="form-row"><input type="password" id="confirmPass" placeholder="Confirm New Password" style="flex:1;"></div>
                     <button class="primary" onclick="changePassword()">Update Password</button>
                 </div>
@@ -279,7 +279,7 @@
 
 <script type="module">
     import { supabase } from './supabase-config.js';
-    import { requireRole, hashPassword } from './auth-helper.js';
+    import { requireRole, hashPassword, verifyPassword } from './auth-helper.js';
     import { SUBJECTS } from './subjects.js';
     import { getTermRegistration, MIN_TERM_SUBJECTS, updateTermRegistration } from './term-registration.js';
     import './theme.js';
@@ -290,8 +290,8 @@
     initOfflineBanner();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
-    const username = localStorage.getItem('loggedInUser');
-    const myId = Number(localStorage.getItem('loggedInId'));
+    const username = sessionStorage.getItem('loggedInUser');
+    const myId = Number(sessionStorage.getItem('loggedInId'));
 
     let students = [], me = null, announcements = [], academics = { term: 'Term 1, 2026', resultsReleased: true };
 
@@ -841,14 +841,14 @@
         const newP = document.getElementById('newPass').value.trim();
         const confP = document.getElementById('confirmPass').value.trim();
 
-        if (newP.length < 6) { toast('New password must be at least 6 characters', 'error'); return; }
+        if (newP.length < 8) { toast('New password must be at least 8 characters', 'error'); return; }
         if (newP !== confP) { toast('New passwords do not match', 'error'); return; }
 
-        const oldHash = await hashPassword(oldP);
-        if (me.password_hash !== oldHash) { toast('Current password is incorrect', 'error'); return; }
+        if (!await verifyPassword(oldP, me.password_hash)) { toast('Current password is incorrect', 'error'); return; }
 
         const newHash = await hashPassword(newP);
-        await supabase.from('students').update({ password_hash: newHash }).eq('id', me.id);
+        const { error } = await supabase.from('students').update({ password_hash: newHash }).eq('id', me.id);
+        if (error) { toast('Could not update your password: ' + error.message, 'error'); return; }
         toast('Password updated successfully.', 'success');
         document.getElementById('oldPass').value = '';
         document.getElementById('newPass').value = '';
@@ -857,10 +857,10 @@
     };
 
     window.logout = function() {
-        localStorage.removeItem('loggedInUser');
-        localStorage.removeItem('loggedInRole');
-        localStorage.removeItem('loggedInId');
-        localStorage.removeItem('loggedInReg');
+        sessionStorage.removeItem('loggedInUser');
+        sessionStorage.removeItem('loggedInRole');
+        sessionStorage.removeItem('loggedInId');
+        sessionStorage.removeItem('loggedInReg');
         window.location.href = 'index.html';
     };
 

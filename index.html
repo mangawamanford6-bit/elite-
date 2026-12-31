@@ -62,28 +62,13 @@
             </select>
             <button class="primary" onclick="login()">Sign In</button>
             <div id="statusMsg"></div>
-            <button type="button" class="secondary" onclick="showStudentSignup()" style="width:100%;margin-top:8px;">Activate Student Portal Account</button>
 
             <div id="changePassBox">
                 <h3>Set Your New Password</h3>
-                <input type="password" id="newPass" placeholder="New Password (min 6 characters)">
+                <input type="password" id="newPass" placeholder="New Password (min 8 characters)">
                 <input type="password" id="confirmPass" placeholder="Confirm New Password">
                 <button class="primary" onclick="saveNewPassword()">Save Password &amp; Continue</button>
             </div>
-        </div>
-
-        <div id="studentSignupForm" style="display:none;text-align:left;">
-            <h3>Student Portal Registration</h3>
-            <p style="font-size:13px;color:var(--muted);">Enter the name and class recorded by the school, plus the single-use signup code provided by administration.</p>
-            <input id="signupStudentName" type="text" placeholder="Full name as recorded by school" autocomplete="name">
-            <select id="signupStudentClass">
-                <option value="">Select class</option>
-                <option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option>
-            </select>
-            <input id="signupClaimCode" type="text" placeholder="Single-use signup code" autocomplete="off">
-            <button class="primary" onclick="activateStudentPortal()">Register Student Portal Account</button>
-            <button type="button" class="secondary" onclick="showLoginForm()" style="width:100%;margin-top:8px;">Back to Sign In</button>
-            <div id="signupStatus" role="status" style="margin-top:10px;font-size:13px;"></div>
         </div>
 
         <div class="login-copyright">© 2026 Elite Schools. All Rights Reserved.</div>
@@ -91,60 +76,25 @@
 
     <script type="module">
         import { supabase } from './supabase-config.js';
-        import { hashPassword } from './auth-helper.js';
+        import { hashPassword, isCurrentPasswordHash, legacyHashPassword, verifyPassword } from './auth-helper.js';
         import './theme.js';
-        import { installApp, initOfflineBanner, toast } from './ui.js';
+        import { installApp, initOfflineBanner } from './ui.js';
 
         initOfflineBanner();
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
         let pendingUser = null;
+        let pendingAdminPasswordChange = false;
         function showMsg(text) { document.getElementById('statusMsg').textContent = text; }
-        window.showStudentSignup = function() {
-            document.getElementById('role').value = 'student';
-            document.getElementById('loginForm').style.display = 'none';
-            document.getElementById('studentSignupForm').style.display = 'block';
-            document.getElementById('signupStatus').textContent = '';
-        };
-        window.showLoginForm = function() {
-            document.getElementById('studentSignupForm').style.display = 'none';
-            document.getElementById('loginForm').style.display = 'block';
-        };
-        window.activateStudentPortal = async function() {
-            const name = document.getElementById('signupStudentName').value.trim();
-            const className = document.getElementById('signupStudentClass').value;
-            const claimCode = document.getElementById('signupClaimCode').value.trim();
-            const status = document.getElementById('signupStatus');
-            status.textContent = '';
-            if (!name || !className || !claimCode) {
-                status.textContent = 'Enter your full name, class, and signup code.';
-                return;
+        async function getAdminCredential() {
+            const { data, error } = await supabase.from('portal_settings').select('value').eq('key', 'admin_auth').maybeSingle();
+            if (error) return { error };
+            if (data && data.value && data.value.password_hash) {
+                return { hash: data.value.password_hash, mustChange: false };
             }
-            try {
-                const response = await fetch('/api/register-student', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name, className, claimCode })
-                });
-                const result = await response.json();
-                if (!response.ok) throw new Error(result.error || 'Could not activate the student account.');
-                const classText = result.className ? ` Class: ${result.className}.` : '';
-                const loginMessage = `Account activated.${classText} Registration number: ${result.regNumber}. One-time password: ${result.temporaryPassword}. Sign in with these credentials and set a new password.`;
-                document.getElementById('loginId').value = result.regNumber;
-                document.getElementById('loginPass').value = result.temporaryPassword;
-                document.getElementById('signupClaimCode').value = '';
-                window.showLoginForm();
-                showMsg(loginMessage);
-            } catch (error) {
-                status.textContent = error.message || 'Could not activate the student account. Please contact administration.';
-            }
-        };
-        async function getAdminHash() {
-            const { data } = await supabase.from('portal_settings').select('value').eq('key', 'admin_auth').maybeSingle();
-            if (data && data.value && data.value.password_hash) return data.value.password_hash;
             const local = localStorage.getItem('adminPassHash');
-            if (local) return local;
-            return await hashPassword('1234');
+            if (local) return { hash: local, mustChange: false };
+            return { hash: await legacyHashPassword('1234'), mustChange: true };
         }
 
         window.login = async function() {
@@ -156,12 +106,29 @@
             if (!id || !pass) { showMsg('Enter your credentials'); return; }
 
             if (role === 'admin') {
-                const savedHash = await getAdminHash();
-                const enteredHash = await hashPassword(pass);
-                if (id.toLowerCase() === 'admin' && enteredHash === savedHash) {
-                    localStorage.setItem('loggedInUser', 'Administrator');
-                    localStorage.setItem('loggedInRole', 'admin');
-                    localStorage.setItem('loggedInReg', 'ADMIN');
+                const credentials = await getAdminCredential();
+                if (credentials.error) { showMsg('Could not verify administrator credentials: ' + credentials.error.message); return; }
+                if (id.toLowerCase() === 'admin' && await verifyPassword(pass, credentials.hash)) {
+                    if (credentials.mustChange) {
+                        pendingAdminPasswordChange = true;
+                        document.getElementById('changePassBox').style.display = 'block';
+                        showMsg('Set a new administrator password before continuing.');
+                        return;
+                    }
+                    if (!isCurrentPasswordHash(credentials.hash)) {
+                        const upgradedHash = await hashPassword(pass);
+                        const { error } = await supabase.from('portal_settings').upsert({
+                            key: 'admin_auth', value: { password_hash: upgradedHash }
+                        });
+                        if (error) {
+                            alert('Your password was accepted, but its security upgrade could not be saved. Ask the administrator to update the portal settings.');
+                        } else {
+                            localStorage.setItem('adminPassHash', upgradedHash);
+                        }
+                    }
+                    sessionStorage.setItem('loggedInUser', 'Administrator');
+                    sessionStorage.setItem('loggedInRole', 'admin');
+                    sessionStorage.setItem('loggedInReg', 'ADMIN');
                     window.location.href = 'admin.html';
                     return;
                 }
@@ -170,30 +137,47 @@
             }
 
             const table = role === 'student' ? 'students' : 'teachers';
-            const { data, error } = await supabase.from(table).select('*');
-            if (error) { showMsg('Database error: ' + error.message); return; }
-            const found = data.find(u => (u.reg_number || '').toLowerCase() === id.toLowerCase());
+            const columns = 'id,name,reg_number,temp_password,password_hash,must_change_password';
+            const escapedId = id.replace(/[\\%_]/g, '\\$&');
+            const { data: found, error } = await supabase.from(table)
+                .select(columns)
+                .ilike('reg_number', escapedId)
+                .maybeSingle();
+            if (error) { showMsg('Could not verify credentials: ' + error.message); return; }
             if (!found) { showMsg('No account found with that registration number'); return; }
 
-            if (found.temp_password && pass === found.temp_password) {
+            const temporaryPasswordMatches = found.temp_password
+                ? (isCurrentPasswordHash(found.temp_password)
+                    ? await verifyPassword(pass, found.temp_password)
+                    : pass === found.temp_password)
+                : false;
+            if (temporaryPasswordMatches) {
                 pendingUser = { ...found, table };
                 document.getElementById('changePassBox').style.display = 'block';
                 showMsg('Temporary password accepted. Please set a new password.');
                 return;
             }
 
-            const hashed = await hashPassword(pass);
-            if (found.password_hash === hashed) {
+            if (await verifyPassword(pass, found.password_hash)) {
                 if (found.must_change_password) {
                     pendingUser = { ...found, table };
                     document.getElementById('changePassBox').style.display = 'block';
                     showMsg('Please set a new password before continuing.');
                     return;
                 }
-                localStorage.setItem('loggedInUser', found.name);
-                localStorage.setItem('loggedInRole', role);
-                localStorage.setItem('loggedInReg', found.reg_number);
-                localStorage.setItem('loggedInId', found.id);
+                if (!isCurrentPasswordHash(found.password_hash)) {
+                    const upgradedHash = await hashPassword(pass);
+                    const { error: upgradeError } = await supabase.from(table)
+                        .update({ password_hash: upgradedHash })
+                        .eq('id', found.id);
+                    if (upgradeError) {
+                        alert('Your password was accepted, but its security upgrade could not be saved. Contact administration.');
+                    }
+                }
+                sessionStorage.setItem('loggedInUser', found.name);
+                sessionStorage.setItem('loggedInRole', role);
+                sessionStorage.setItem('loggedInReg', found.reg_number);
+                sessionStorage.setItem('loggedInId', found.id);
                 window.location.href = role + '.html';
                 return;
             }
@@ -201,22 +185,36 @@
         };
 
         window.saveNewPassword = async function() {
-            if (!pendingUser) return;
+            if (!pendingUser && !pendingAdminPasswordChange) return;
             const p1 = document.getElementById('newPass').value.trim();
             const p2 = document.getElementById('confirmPass').value.trim();
-            if (p1.length < 6) { showMsg('Password must be at least 6 characters'); return; }
+            const minimumLength = pendingAdminPasswordChange ? 12 : 8;
+            if (p1.length < minimumLength) { showMsg(`Password must be at least ${minimumLength} characters`); return; }
             if (p1 !== p2) { showMsg('Passwords do not match'); return; }
 
             const hashed = await hashPassword(p1);
+            if (pendingAdminPasswordChange) {
+                const { error } = await supabase.from('portal_settings').upsert({
+                    key: 'admin_auth', value: { password_hash: hashed }
+                });
+                if (error) { showMsg('Could not set the administrator password: ' + error.message); return; }
+                localStorage.setItem('adminPassHash', hashed);
+                sessionStorage.setItem('loggedInUser', 'Administrator');
+                sessionStorage.setItem('loggedInRole', 'admin');
+                sessionStorage.setItem('loggedInReg', 'ADMIN');
+                window.location.href = 'admin.html';
+                return;
+            }
+
             const { error } = await supabase.from(pendingUser.table).update({
                 password_hash: hashed, temp_password: null, must_change_password: false
             }).eq('id', pendingUser.id);
             if (error) { showMsg('Error: ' + error.message); return; }
 
-            localStorage.setItem('loggedInUser', pendingUser.name);
-            localStorage.setItem('loggedInRole', pendingUser.table === 'students' ? 'student' : 'teacher');
-            localStorage.setItem('loggedInReg', pendingUser.reg_number);
-            localStorage.setItem('loggedInId', pendingUser.id);
+            sessionStorage.setItem('loggedInUser', pendingUser.name);
+            sessionStorage.setItem('loggedInRole', pendingUser.table === 'students' ? 'student' : 'teacher');
+            sessionStorage.setItem('loggedInReg', pendingUser.reg_number);
+            sessionStorage.setItem('loggedInId', pendingUser.id);
             window.location.href = (pendingUser.table === 'students' ? 'student.html' : 'teacher.html');
         };
     </script>

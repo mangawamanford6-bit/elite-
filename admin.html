@@ -198,7 +198,7 @@
                 <div class="card" style="max-width:520px;">
                     <h3>Change Administrator Password</h3>
                     <div class="form-row"><input type="password" id="oldAdminPass" placeholder="Current Admin Password" style="flex:1;"></div>
-                    <div class="form-row"><input type="password" id="newAdminPass" placeholder="New Admin Password (min 6)" style="flex:1;"></div>
+                    <div class="form-row"><input type="password" id="newAdminPass" placeholder="New Admin Password (min 12)" style="flex:1;"></div>
                     <div class="form-row"><input type="password" id="confirmAdminPass" placeholder="Confirm New Password" style="flex:1;"></div>
                     <button class="primary" onclick="changeAdminPassword()">Update Admin Password</button>
                 </div>
@@ -216,7 +216,7 @@
 <script type="module">
     import * as XLSX from 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
     import { supabase } from './supabase-config.js';
-    import { generateOTP, requireRole, hashPassword } from './auth-helper.js';
+    import { generateOTP, requireRole, hashPassword, legacyHashPassword, verifyPassword } from './auth-helper.js';
     import { SUBJECTS } from './subjects.js';
     import { getTermRegistration, MIN_TERM_SUBJECTS, updateTermRegistration } from './term-registration.js';
     import './theme.js';
@@ -285,23 +285,17 @@
         }, 0);
         return `elite/${year}/${String(highestNumber + 1).padStart(2, '0')}`;
     }
-    function createPortalClaimCode() {
-        const values = new Uint8Array(8);
-        crypto.getRandomValues(values);
-        return Array.from(values, value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
-    }
     async function createStudentRecord(name, class_name, fees, reg_number) {
-        const claim_code = createPortalClaimCode();
-        const portalClaimHash = await hashPassword(claim_code);
+        const temp_password = generateOTP();
+        const tempPasswordHash = await hashPassword(temp_password);
         return {
             student: {
-                name, reg_number, class_name, fees, temp_password: null, must_change_password: true,
+                name, reg_number, class_name, fees, temp_password: tempPasswordHash, must_change_password: true,
                 subject_grades: {}, payments: [], past_results: [], fee_items: [],
                 headteacher_remark: '',
-                profile_info: { portal_claim_hash: portalClaimHash },
                 registration_status: fees <= 0 ? 'Registered' : 'Pending'
             },
-            credential: { name, class_name, reg_number, claim_code }
+            credential: { name, class_name, reg_number, temp_password }
         };
     }
 
@@ -407,13 +401,18 @@
                 year,
                 nextStudentRegNumber(year, existingByYear.get(year))
             ]));
-            const records = await Promise.all(bulkStudentRows.map(row => {
-                const year = admissionYearForClass(row.class_name, currentYear);
-                const reg_number = nextByYear.get(year);
-                const nextSequence = Number(reg_number.split('/').pop()) + 1;
-                nextByYear.set(year, `elite/${year}/${String(nextSequence).padStart(2, '0')}`);
-                return createStudentRecord(row.name, row.class_name, row.fees, reg_number);
-            }));
+            const records = [];
+            for (let index = 0; index < bulkStudentRows.length; index += 10) {
+                const batch = bulkStudentRows.slice(index, index + 10).map(row => {
+                    const year = admissionYearForClass(row.class_name, currentYear);
+                    const reg_number = nextByYear.get(year);
+                    const nextSequence = Number(reg_number.split('/').pop()) + 1;
+                    nextByYear.set(year, `elite/${year}/${String(nextSequence).padStart(2, '0')}`);
+                    return createStudentRecord(row.name, row.class_name, row.fees, reg_number);
+                });
+                records.push(...await Promise.all(batch));
+                status.textContent = `Preparing secure temporary passwords (${records.length}/${bulkStudentRows.length})...`;
+            }
 
             const { error } = await supabase.from('students').insert(records.map(record => record.student));
             if (error) {
@@ -439,9 +438,9 @@
     window.downloadBulkCredentials = function() {
         if (!bulkCredentials.length) return;
         const rows = [
-            ['Full Name', 'Class', 'Registration Number', 'Portal Signup Code'],
+            ['Full Name', 'Class', 'Registration Number', 'Temporary Password'],
             ...bulkCredentials.map(credential => [
-                credential.name, credential.class_name, credential.reg_number, credential.claim_code
+                credential.name, credential.class_name, credential.reg_number, credential.temp_password
             ])
         ];
         const sheet = XLSX.utils.aoa_to_sheet(rows);
@@ -596,7 +595,7 @@
                     <td>${t.reg_number || '-'}</td>
                     <td>${t.name}</td>
                     <td>${t.subject || '-'}</td>
-                    <td>${t.temp_password ? `<span class="badge badge-info">OTP: ${t.temp_password}</span>` : '<span class="badge badge-pass">Active</span>'}</td>
+                    <td>${t.temp_password ? '<span class="badge badge-info">Temporary password set</span>' : '<span class="badge badge-pass">Active</span>'}</td>
                     <td>
                         <button class="secondary" onclick="editTeacherSubjects(${t.id})">Edit Subject(s)</button>
                         <button class="secondary" onclick="resetOTP('teachers', ${t.id})">Reset OTP</button>
@@ -783,15 +782,14 @@
                     <td>${s.class_name || '-'}</td>
                     <td>${formatFeeBalance(s)}</td>
                     <td>${regStatusBadge(s)}</td>
-                    <td>${s.profile_info && s.profile_info.portal_claim_hash
-                        ? '<span class="badge badge-info">Signup Pending</span>'
-                        : s.temp_password
-                            ? `<span class="badge badge-info">OTP: ${s.temp_password}</span>`
-                            : '<span class="badge badge-pass">Password Set</span>'}</td>
+                    <td>${s.temp_password
+                        ? '<span class="badge badge-info">Temporary password set</span>'
+                        : s.password_hash
+                            ? '<span class="badge badge-pass">Password Set</span>'
+                            : '<span class="badge badge-fail">No Login Credentials</span>'}</td>
                     <td>
                         <button class="secondary" onclick="editStudent(${s.id})">Edit</button>
                         <button class="secondary" onclick="clearFeesAndRegister(${s.id})">Clear Fees</button>
-                        <button class="secondary" onclick="generateStudentPortalClaimCode(${s.id})">Issue Signup Code</button>
                         <button class="secondary" onclick="resetOTP('students', ${s.id})">Reset OTP</button>
                         <button class="danger" onclick="deleteItem('students', ${s.id})">Delete</button>
                     </td>
@@ -868,36 +866,20 @@
         if (lookupError) { toast('Could not generate a registration number: ' + lookupError.message, 'error'); return; }
         const reg_number = nextStudentRegNumber(admissionYear, existingStudents || []);
 
-        const claimCode = createPortalClaimCode();
-        const profileInfo = { portal_claim_hash: await hashPassword(claimCode) };
+        const otp = generateOTP();
+        const tempPasswordHash = await hashPassword(otp);
         const { error } = await supabase.from('students').insert({
             name, reg_number, class_name, fees,
-            temp_password: null, must_change_password: true,
+            temp_password: tempPasswordHash, must_change_password: true,
             subject_grades: {}, payments: [], past_results: [], fee_items: [],
-            profile_info: profileInfo,
             headteacher_remark: '',
             registration_status: fees <= 0 ? 'Registered' : 'Pending'
         });
         if (error) { toast('Error: ' + error.message, 'error'); return; }
         document.getElementById('studentName').value = '';
         document.getElementById('studentFees').value = '';
-        toast(`Student record created as ${reg_number}. Share portal signup code ${claimCode} with the student.`, 'success', 10000);
+        toast(`Student registered as ${reg_number}. Temporary password: ${otp}`, 'success', 10000);
         loadAll();
-    };
-
-    window.generateStudentPortalClaimCode = async function(id) {
-        const student = students.find(item => item.id === id);
-        if (!student) return;
-        const claimCode = createPortalClaimCode();
-        const profileInfo = {
-            ...(student.profile_info && typeof student.profile_info === 'object' ? student.profile_info : {}),
-            portal_claim_hash: await hashPassword(claimCode)
-        };
-        const { error } = await supabase.from('students').update({ profile_info: profileInfo }).eq('id', id);
-        if (error) { toast('Could not issue signup code: ' + error.message, 'error'); return; }
-        student.profile_info = profileInfo;
-        toast(`Portal signup code for ${student.name}: ${claimCode}`, 'success', 10000);
-        renderStudents();
     };
 
     window.addTeacher = async function() {
@@ -907,8 +889,9 @@
         if (!name || !reg_number) { toast('Enter name and Reg Number', 'error'); return; }
         if (!subject) { toast('Enter one or more valid teaching subjects, separated by commas.', 'error'); return; }
         const otp = generateOTP();
+        const tempPasswordHash = await hashPassword(otp);
         const { error } = await supabase.from('teachers').insert({
-            name, reg_number, subject, temp_password: otp, must_change_password: true
+            name, reg_number, subject, temp_password: tempPasswordHash, must_change_password: true
         });
         if (error) { toast('Error: ' + error.message, 'error'); return; }
         document.getElementById('teacherName').value = '';
@@ -971,7 +954,16 @@
 
     window.resetOTP = async function(table, id) {
         const otp = generateOTP();
-        await supabase.from(table).update({ temp_password: otp, must_change_password: true, password_hash: null }).eq('id', id);
+        const tempPasswordHash = await hashPassword(otp);
+        const student = table === 'students' ? students.find(item => item.id === id) : null;
+        const update = { temp_password: tempPasswordHash, must_change_password: true, password_hash: null };
+        if (student && student.profile_info && student.profile_info.portal_claim_hash) {
+            const profileInfo = { ...student.profile_info };
+            delete profileInfo.portal_claim_hash;
+            update.profile_info = profileInfo;
+        }
+        const { error } = await supabase.from(table).update(update).eq('id', id);
+        if (error) { toast('Could not reset the temporary password: ' + error.message, 'error'); return; }
         toast('New temporary password: ' + otp, 'success', 6000);
         loadAll();
     };
@@ -1006,16 +998,17 @@
         const oldP = document.getElementById('oldAdminPass').value.trim();
         const newP = document.getElementById('newAdminPass').value.trim();
         const conf = document.getElementById('confirmAdminPass').value.trim();
-        if (newP.length < 6) { toast('New password must be at least 6 characters', 'error'); return; }
+        if (newP.length < 12) { toast('New administrator password must be at least 12 characters', 'error'); return; }
         if (newP !== conf) { toast('Passwords do not match', 'error'); return; }
 
-        const { data } = await supabase.from('portal_settings').select('value').eq('key', 'admin_auth').maybeSingle();
-        const currentHash = (data && data.value && data.value.password_hash) || localStorage.getItem('adminPassHash') || await hashPassword('1234');
-        const oldHash = await hashPassword(oldP);
-        if (oldHash !== currentHash) { toast('Current admin password is incorrect', 'error'); return; }
+        const { data, error: settingsError } = await supabase.from('portal_settings').select('value').eq('key', 'admin_auth').maybeSingle();
+        if (settingsError) { toast('Could not verify the current administrator password: ' + settingsError.message, 'error'); return; }
+        const currentHash = (data && data.value && data.value.password_hash) || localStorage.getItem('adminPassHash') || await legacyHashPassword('1234');
+        if (!await verifyPassword(oldP, currentHash)) { toast('Current admin password is incorrect', 'error'); return; }
 
         const newHash = await hashPassword(newP);
-        await supabase.from('portal_settings').upsert({ key: 'admin_auth', value: { password_hash: newHash } });
+        const { error } = await supabase.from('portal_settings').upsert({ key: 'admin_auth', value: { password_hash: newHash } });
+        if (error) { toast('Could not update the administrator password: ' + error.message, 'error'); return; }
         localStorage.setItem('adminPassHash', newHash);
         toast('Administrator password updated.', 'success');
         document.getElementById('oldAdminPass').value = '';
@@ -1024,10 +1017,10 @@
     };
 
     window.logout = function() {
-        localStorage.removeItem('loggedInUser');
-        localStorage.removeItem('loggedInRole');
-        localStorage.removeItem('loggedInId');
-        localStorage.removeItem('loggedInReg');
+        sessionStorage.removeItem('loggedInUser');
+        sessionStorage.removeItem('loggedInRole');
+        sessionStorage.removeItem('loggedInId');
+        sessionStorage.removeItem('loggedInReg');
         window.location.href = 'index.html';
     };
 
