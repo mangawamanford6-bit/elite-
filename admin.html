@@ -229,6 +229,7 @@
 
     let students = [], teachers = [], announcements = [], academics = { term: 'Term 1, 2026', resultsReleased: true };
     let bulkStudentRows = [], bulkCredentials = [], bulkRegistrationInProgress = false;
+    const studentResetPasswords = new Map();
 
     function isForm34(s) {
         const c = (s.class_name || '').toLowerCase();
@@ -782,7 +783,9 @@
                     <td>${s.class_name || '-'}</td>
                     <td>${formatFeeBalance(s)}</td>
                     <td>${regStatusBadge(s)}</td>
-                    <td>${s.temp_password
+                    <td>${studentResetPasswords.has(s.id)
+                        ? `<span class="badge badge-info">Temporary password: ${studentResetPasswords.get(s.id)}</span>`
+                        : s.temp_password
                         ? '<span class="badge badge-info">Temporary password set</span>'
                         : s.password_hash
                             ? '<span class="badge badge-pass">Password Set</span>'
@@ -964,8 +967,11 @@
         }
         const { error } = await supabase.from(table).update(update).eq('id', id);
         if (error) { toast('Could not reset the temporary password: ' + error.message, 'error'); return; }
-        const accountType = table === 'students' ? 'student' : 'teacher';
-        await alertDialog('Temporary password reset', `Temporary password: ${otp}. Share it securely with the ${accountType}. It is shown only once; if it is lost before use, reset it again.`);
+        if (table === 'students') {
+            studentResetPasswords.set(id, otp);
+        } else {
+            await alertDialog('Temporary password reset', `Temporary password: ${otp}. Share it securely with the teacher. It is shown only once; if it is lost before use, reset it again.`);
+        }
         loadAll();
     };
 
