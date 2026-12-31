@@ -143,6 +143,7 @@
                         <strong>Register for <span id="regCurrentTerm"></span></strong>
                         <p style="margin:6px 0 0;color:var(--muted);">Select your subjects for the term. Form 3 and Form 4 students should confirm their subject choices carefully.</p>
                     </div>
+                    <p id="registrationWindowInfo" role="status" style="font-size:13px;color:var(--muted);"></p>
                     <div id="regPendingBox" style="display:none; padding:14px; background:#fff7e6; border:1px solid #ead29a; color:#73551d; border-radius:8px; margin-bottom:14px; font-size:14px;">
                         <strong>Term registration pending for <span id="regPendingTerm"></span>:</strong> Your request is waiting for fee clearance. Registration will activate automatically once the school clears your balance.
                         <div id="termRegistrationFeeBalance" style="margin-top:6px;"></div>
@@ -173,6 +174,10 @@
                 <h2>My Subjects</h2>
                 <div class="card">
                     <div class="subject-grid" id="subjectGrid"></div>
+                    <div id="subjectDetail" style="display:none;">
+                        <button type="button" class="secondary no-print" onclick="showSubjectList()">Back to My Subjects</button>
+                        <div id="subjectDetailContent" style="margin-top:14px;"></div>
+                    </div>
                 </div>
             </section>
 
@@ -220,6 +225,13 @@
                                 </div>
                                 <span class="results-points-note">Sum of the six strongest Form 3–4 grades. Lower totals are stronger.</span>
                             </div>
+                            <div id="bestSixMarksSummary" class="results-points">
+                                <div>
+                                    <span class="results-points-label">Sum of best 6 subject marks</span>
+                                    <strong class="results-points-value" id="resBestSixMarks">-</strong>
+                                </div>
+                                <span class="results-points-note">Total of the six highest marks in registered subjects (out of 600).</span>
+                            </div>
                             <p style="margin-top:12px;">
                                 <strong>Overall Average:</strong> <span id="resAverage">-</span> &nbsp;|&nbsp;
                                 <strong>Class Position:</strong> <span id="resRank">-</span> &nbsp;|&nbsp;
@@ -241,7 +253,7 @@
                         </table>
                     </div>
                 </div>
-                <button class="primary no-print" onclick="window.print()">Print Statement of Results</button>
+                <button class="primary no-print" onclick="window.print()">Download / Print Report Card (PDF)</button>
             </section>
 
             <section id="sec-settings" class="page-section">
@@ -319,6 +331,45 @@
             count: scored.length,
             total: scored.length === 6 ? scored.reduce((sum, item) => sum + item.points, 0) : null
         };
+    }
+    function bestSixMarks(s, subjectNames) {
+        const grades = s.subject_grades || {};
+        const marks = subjectNames.map(name => grades[name])
+            .filter(mark => mark !== undefined && mark !== null && mark !== '')
+            .map(Number)
+            .filter(mark => Number.isFinite(mark) && mark >= 0 && mark <= 100)
+            .sort((a, b) => b - a)
+            .slice(0, 6);
+        return {
+            count: marks.length,
+            total: marks.length === 6 ? marks.reduce((sum, mark) => sum + mark, 0) : null
+        };
+    }
+    function registrationWindowStatus() {
+        const start = academics.registrationStartDate || '';
+        const close = academics.registrationClosingDate || '';
+        const today = new Date();
+        const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        const formatDate = value => new Date(`${value}T00:00:00`).toLocaleDateString();
+        const isOpen = (!start || todayKey >= start) && (!close || todayKey <= close);
+        let message = 'Registration is currently open.';
+        if (start && close) message = `Registration starts ${formatDate(start)} and closes ${formatDate(close)}.`;
+        else if (start) message = `Registration starts ${formatDate(start)}.`;
+        else if (close) message = `Registration closes ${formatDate(close)}.`;
+        if (!isOpen) {
+            message = start && todayKey < start
+                ? `Registration opens on ${formatDate(start)}.`
+                : `Registration closed on ${formatDate(close)}.`;
+        }
+        return { isOpen, message };
+    }
+    function ordinal(position) {
+        const remainder = position % 100;
+        const suffix = remainder >= 11 && remainder <= 13 ? 'th'
+            : position % 10 === 1 ? 'st'
+                : position % 10 === 2 ? 'nd'
+                    : position % 10 === 3 ? 'rd' : 'th';
+        return `${position}${suffix}`;
     }
     function getClassRank(student) {
         if (!student.class_name) return '-';
@@ -428,6 +479,10 @@
 
     window.registerForTerm = async function() {
         if (!me) return;
+        if (!registrationWindowStatus().isOpen) {
+            document.getElementById('termRegistrationMessage').textContent = 'Term registration is outside the dates set by administration.';
+            return;
+        }
         const term = academics.term || 'Term 1, 2026';
         const existingRegistration = getTermRegistration(me, term);
         if (existingRegistration && existingRegistration.status === 'Registered') {
@@ -530,16 +585,21 @@
             ? '<span class="badge badge-pass">Registered</span>'
             : '<span class="badge badge-fail">Pending</span>';
         document.getElementById('termNotRegisteredBox').style.display = registration ? 'none' : 'block';
+        const registrationWindow = registrationWindowStatus();
+        document.getElementById('registrationWindowInfo').textContent = registrationWindow.message;
         document.getElementById('regPendingBox').style.display = isPending ? 'block' : 'none';
         document.getElementById('regActiveBox').style.display = isRegistered ? 'block' : 'none';
         document.getElementById('termSubjectChooser').style.display = isRegistered ? 'none' : 'block';
+        document.getElementById('termRegistrationSubmit').disabled = !registrationWindow.isOpen;
         document.getElementById('termRegistrationSubmit').textContent =
             isPending ? 'Update Subject Choices' : 'Submit Term Registration';
         document.getElementById('termRegistrationFeeBalance').textContent = fees > 0
             ? 'Outstanding fees: MWK ' + fees.toLocaleString()
             : 'Fees cleared. Your registration is being activated automatically.';
-        document.getElementById('termRegistrationMessage').textContent = '';
-        renderTermSubjectOptions(currentChoices || selectedSubjects);
+        document.getElementById('termRegistrationMessage').textContent = registrationWindow.isOpen
+            ? ''
+            : 'Subject choices cannot be submitted or changed outside the registration window.';
+        renderTermSubjectOptions(currentChoices || selectedSubjects, !registrationWindow.isOpen);
     }
 
     function renderRegistrationStatus() {
@@ -560,11 +620,11 @@
         document.getElementById('profRegStatus').innerHTML = badge;
     }
 
-    function renderTermSubjectOptions(selectedSubjects) {
+    function renderTermSubjectOptions(selectedSubjects, disabled = false) {
         const selected = new Set(selectedSubjects);
         document.getElementById('termSubjectOptions').innerHTML = SUBJECTS.map(subject => `
             <label class="term-subject-option">
-                <input type="checkbox" value="${subject.name}" ${selected.has(subject.name) ? 'checked' : ''} onchange="updateSubjectSelectionCount()">
+                <input type="checkbox" value="${subject.name}" ${selected.has(subject.name) ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="updateSubjectSelectionCount()">
                 <span>${subject.name}</span>
             </label>`).join('');
         updateSubjectSelectionCount();
@@ -632,11 +692,14 @@
             : [];
         document.getElementById('subjectGrid').innerHTML = selectedSubjects.length
             ? SUBJECTS.filter(subject => selectedSubjects.includes(subject.name)).map(subject => `
-                <div class="subject-card">
+                <button type="button" class="subject-card dashboard-link" onclick="showSubjectDetail('${subject.name}')">
                     <div class="subject-code">${subject.code}</div>
                     <div class="subject-name">${subject.name}</div>
-                </div>`).join('')
+                    <div style="font-size:12px;color:var(--muted);margin-top:6px;">View score and position</div>
+                </button>`).join('')
             : '<p style="color:var(--muted);">Register for the current term and choose your subjects to see them here.</p>';
+        document.getElementById('subjectGrid').style.display = 'grid';
+        document.getElementById('subjectDetail').style.display = 'none';
 
         const feeItems = Array.isArray(me.fee_items) && me.fee_items.length
             ? me.fee_items
@@ -684,6 +747,10 @@
                     ? `Awaiting six graded subjects (${points.count}/6)`
                     : points.total + ' points';
             }
+            const bestMarks = bestSixMarks(me, resultSubjects.map(subject => subject.name));
+            document.getElementById('resBestSixMarks').textContent = bestMarks.total === null
+                ? `Awaiting six scored subjects (${bestMarks.count}/6)`
+                : `${bestMarks.total} / 600`;
             document.getElementById('resAverage').textContent = avgDisplay;
             document.getElementById('resRank').textContent = getClassRank(me);
             const pass = avg === null ? null : avg >= 50;
@@ -694,6 +761,69 @@
             document.getElementById('resHeadRemark').textContent =
                 me.headteacher_remark && me.headteacher_remark.trim() ? me.headteacher_remark : 'No head teacher remark provided.';
         }
+
+        window.showSubjectList = function() {
+            document.getElementById('subjectDetail').style.display = 'none';
+            document.getElementById('subjectGrid').style.display = 'grid';
+        };
+
+        window.showSubjectDetail = function(subjectName) {
+            if (!me || !SUBJECTS.some(subject => subject.name === subjectName)) return;
+            const subject = SUBJECTS.find(item => item.name === subjectName);
+            const registration = getTermRegistration(me, academics.term || 'Term 1, 2026');
+            const enrolled = students.filter(student => {
+                const termRegistration = getTermRegistration(student, academics.term || 'Term 1, 2026');
+                return termRegistration && termRegistration.status === 'Registered' &&
+                    Array.isArray(termRegistration.subjects) && termRegistration.subjects.includes(subjectName);
+            });
+            const scored = enrolled.map(student => {
+                const rawMark = (student.subject_grades || {})[subjectName];
+                const mark = Number(rawMark);
+                return rawMark === undefined || rawMark === null || rawMark === '' ||
+                    !Number.isFinite(mark) || mark < 0 || mark > 100
+                    ? null
+                    : { student, mark };
+            }).filter(Boolean).sort((a, b) => b.mark - a.mark);
+            const myScore = scored.find(result => result.student.id === me.id);
+            const myMark = (me.subject_grades || {})[subjectName];
+            const hasMyScore = myMark !== undefined && myMark !== null && myMark !== '' &&
+                Number.isFinite(Number(myMark)) && Number(myMark) >= 0 && Number(myMark) <= 100;
+            const position = myScore ? scored.filter(result => result.mark > myScore.mark).length + 1 : null;
+            const content = document.getElementById('subjectDetailContent');
+            content.innerHTML = '';
+            const heading = document.createElement('h3');
+            heading.textContent = subject.name;
+            content.appendChild(heading);
+            const code = document.createElement('p');
+            code.style.color = 'var(--muted)';
+            code.textContent = `${subject.code} — ${academics.term || 'Term 1, 2026'}`;
+            content.appendChild(code);
+            const table = document.createElement('table');
+            table.className = 'info-table';
+            const rows = [
+                ['Your score', academics.resultsReleased === false ? 'Results not released yet' : (hasMyScore ? `${myMark}%` : 'Not graded')],
+                ['Your grade', academics.resultsReleased === false || !hasMyScore ? '-' : convertMark(myMark, me)],
+                ['Position', academics.resultsReleased === false
+                    ? 'Available after results are released'
+                    : (position ? `${ordinal(position)} of ${enrolled.length} enrolled (${scored.length} with scores)` : 'Not ranked yet')]
+            ];
+            rows.forEach(([label, value]) => {
+                const row = table.insertRow();
+                const labelCell = row.insertCell();
+                const valueCell = row.insertCell();
+                labelCell.textContent = label;
+                valueCell.textContent = value;
+            });
+            content.appendChild(table);
+            if (registration && registration.status !== 'Registered') {
+                const note = document.createElement('p');
+                note.style.color = 'var(--muted)';
+                note.textContent = 'Your subject registration is pending; a position will be available after it is approved.';
+                content.appendChild(note);
+            }
+            document.getElementById('subjectGrid').style.display = 'none';
+            document.getElementById('subjectDetail').style.display = 'block';
+        };
 
         const past = Array.isArray(me.past_results) ? me.past_results : [];
         document.getElementById('pastHistoryBody').innerHTML = past.length

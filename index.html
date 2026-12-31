@@ -62,6 +62,7 @@
             </select>
             <button class="primary" onclick="login()">Sign In</button>
             <div id="statusMsg"></div>
+            <button type="button" class="secondary" onclick="showStudentSignup()" style="width:100%;margin-top:8px;">Activate Student Portal Account</button>
 
             <div id="changePassBox">
                 <h3>Set Your New Password</h3>
@@ -69,6 +70,20 @@
                 <input type="password" id="confirmPass" placeholder="Confirm New Password">
                 <button class="primary" onclick="saveNewPassword()">Save Password &amp; Continue</button>
             </div>
+        </div>
+
+        <div id="studentSignupForm" style="display:none;text-align:left;">
+            <h3>Student Portal Registration</h3>
+            <p style="font-size:13px;color:var(--muted);">Enter the name and class recorded by the school, plus the single-use signup code provided by administration.</p>
+            <input id="signupStudentName" type="text" placeholder="Full name as recorded by school" autocomplete="name">
+            <select id="signupStudentClass">
+                <option value="">Select class</option>
+                <option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option>
+            </select>
+            <input id="signupClaimCode" type="text" placeholder="Single-use signup code" autocomplete="off">
+            <button class="primary" onclick="activateStudentPortal()">Register Student Portal Account</button>
+            <button type="button" class="secondary" onclick="showLoginForm()" style="width:100%;margin-top:8px;">Back to Sign In</button>
+            <div id="signupStatus" role="status" style="margin-top:10px;font-size:13px;"></div>
         </div>
 
         <div class="login-copyright">© 2026 Elite Schools. All Rights Reserved.</div>
@@ -85,6 +100,45 @@
 
         let pendingUser = null;
         function showMsg(text) { document.getElementById('statusMsg').textContent = text; }
+        window.showStudentSignup = function() {
+            document.getElementById('role').value = 'student';
+            document.getElementById('loginForm').style.display = 'none';
+            document.getElementById('studentSignupForm').style.display = 'block';
+            document.getElementById('signupStatus').textContent = '';
+        };
+        window.showLoginForm = function() {
+            document.getElementById('studentSignupForm').style.display = 'none';
+            document.getElementById('loginForm').style.display = 'block';
+        };
+        window.activateStudentPortal = async function() {
+            const name = document.getElementById('signupStudentName').value.trim();
+            const className = document.getElementById('signupStudentClass').value;
+            const claimCode = document.getElementById('signupClaimCode').value.trim();
+            const status = document.getElementById('signupStatus');
+            status.textContent = '';
+            if (!name || !className || !claimCode) {
+                status.textContent = 'Enter your full name, class, and signup code.';
+                return;
+            }
+            try {
+                const response = await fetch('/api/register-student', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, className, claimCode })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Could not activate the student account.');
+                const classText = result.className ? ` Class: ${result.className}.` : '';
+                const loginMessage = `Account activated.${classText} Registration number: ${result.regNumber}. One-time password: ${result.temporaryPassword}. Sign in with these credentials and set a new password.`;
+                document.getElementById('loginId').value = result.regNumber;
+                document.getElementById('loginPass').value = result.temporaryPassword;
+                document.getElementById('signupClaimCode').value = '';
+                window.showLoginForm();
+                showMsg(loginMessage);
+            } catch (error) {
+                status.textContent = error.message || 'Could not activate the student account. Please contact administration.';
+            }
+        };
         async function getAdminHash() {
             const { data } = await supabase.from('portal_settings').select('value').eq('key', 'admin_auth').maybeSingle();
             if (data && data.value && data.value.password_hash) return data.value.password_hash;

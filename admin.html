@@ -125,9 +125,19 @@
                         </select>
                         <button class="primary" onclick="saveAcademicSettings()">Save &amp; Release</button>
                     </div>
+                    <h4>Student Term Registration Window</h4>
+                    <div class="form-row">
+                        <label style="flex:1;">Registration starts
+                            <input id="registrationStartDate" type="date" style="width:100%;">
+                        </label>
+                        <label style="flex:1;">Registration closes
+                            <input id="registrationClosingDate" type="date" style="width:100%;">
+                        </label>
+                    </div>
                     <p style="font-size:13px;color:var(--muted);" id="acadStatus"></p>
                     <p style="font-size:12px;color:var(--muted);margin-top:6px;">
                         Teachers can upload grades, but students will only see them when set to <strong>Released to Students</strong>.
+                        Registration date limits apply to new requests and subject-choice changes.
                     </p>
                 </div>
                 <div class="card">
@@ -275,16 +285,23 @@
         }, 0);
         return `elite/${year}/${String(highestNumber + 1).padStart(2, '0')}`;
     }
-    function createStudentRecord(name, class_name, fees, reg_number) {
-        const temp_password = generateOTP();
+    function createPortalClaimCode() {
+        const values = new Uint8Array(8);
+        crypto.getRandomValues(values);
+        return Array.from(values, value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+    async function createStudentRecord(name, class_name, fees, reg_number) {
+        const claim_code = createPortalClaimCode();
+        const portalClaimHash = await hashPassword(claim_code);
         return {
             student: {
-                name, reg_number, class_name, fees, temp_password, must_change_password: true,
+                name, reg_number, class_name, fees, temp_password: null, must_change_password: true,
                 subject_grades: {}, payments: [], past_results: [], fee_items: [],
                 headteacher_remark: '',
+                profile_info: { portal_claim_hash: portalClaimHash },
                 registration_status: fees <= 0 ? 'Registered' : 'Pending'
             },
-            credential: { name, class_name, reg_number, temp_password }
+            credential: { name, class_name, reg_number, claim_code }
         };
     }
 
@@ -390,13 +407,13 @@
                 year,
                 nextStudentRegNumber(year, existingByYear.get(year))
             ]));
-            const records = bulkStudentRows.map(row => {
+            const records = await Promise.all(bulkStudentRows.map(row => {
                 const year = admissionYearForClass(row.class_name, currentYear);
                 const reg_number = nextByYear.get(year);
                 const nextSequence = Number(reg_number.split('/').pop()) + 1;
                 nextByYear.set(year, `elite/${year}/${String(nextSequence).padStart(2, '0')}`);
                 return createStudentRecord(row.name, row.class_name, row.fees, reg_number);
-            });
+            }));
 
             const { error } = await supabase.from('students').insert(records.map(record => record.student));
             if (error) {
@@ -422,9 +439,9 @@
     window.downloadBulkCredentials = function() {
         if (!bulkCredentials.length) return;
         const rows = [
-            ['Full Name', 'Class', 'Registration Number', 'Temporary Password'],
+            ['Full Name', 'Class', 'Registration Number', 'Portal Signup Code'],
             ...bulkCredentials.map(credential => [
-                credential.name, credential.class_name, credential.reg_number, credential.temp_password
+                credential.name, credential.class_name, credential.reg_number, credential.claim_code
             ])
         ];
         const sheet = XLSX.utils.aoa_to_sheet(rows);
@@ -590,6 +607,8 @@
 
         document.getElementById('currentTermInput').value = academics.term || 'Term 1, 2026';
         document.getElementById('resultsReleasedSelect').value = String(academics.resultsReleased !== false);
+        document.getElementById('registrationStartDate').value = academics.registrationStartDate || '';
+        document.getElementById('registrationClosingDate').value = academics.registrationClosingDate || '';
         document.getElementById('acadStatus').textContent = `Current term: ${academics.term || 'Term 1, 2026'} — Results: ${academics.resultsReleased !== false ? 'Released to Students' : 'Hidden / Pending Release'}`;
 
         renderResultsSummary();
@@ -717,6 +736,16 @@
     window.saveAcademicSettings = async function() {
         const term = document.getElementById('currentTermInput').value.trim() || 'Term 1, 2026';
         const resultsReleased = document.getElementById('resultsReleasedSelect').value === 'true';
+        const registrationStartDate = document.getElementById('registrationStartDate').value;
+        const registrationClosingDate = document.getElementById('registrationClosingDate').value;
+        if (Boolean(registrationStartDate) !== Boolean(registrationClosingDate)) {
+            toast('Enter both registration dates, or leave both blank to keep registration open.', 'error');
+            return;
+        }
+        if (registrationStartDate && registrationClosingDate && registrationClosingDate < registrationStartDate) {
+            toast('Registration closing date cannot be before its starting date.', 'error');
+            return;
+        }
 
         if (resultsReleased) {
             for (const s of students) {
@@ -731,7 +760,7 @@
         }
 
         const { error } = await supabase.from('portal_settings').upsert({
-            key: 'academics', value: { term, resultsReleased }
+            key: 'academics', value: { term, resultsReleased, registrationStartDate, registrationClosingDate }
         });
         if (error) { toast(error.message, 'error'); return; }
         toast(resultsReleased ? 'Results released to students.' : 'Results hidden / pending release.', 'success');
@@ -754,10 +783,15 @@
                     <td>${s.class_name || '-'}</td>
                     <td>${formatFeeBalance(s)}</td>
                     <td>${regStatusBadge(s)}</td>
-                    <td>${s.temp_password ? `<span class="badge badge-info">OTP: ${s.temp_password}</span>` : '<span class="badge badge-pass">Password Set</span>'}</td>
+                    <td>${s.profile_info && s.profile_info.portal_claim_hash
+                        ? '<span class="badge badge-info">Signup Pending</span>'
+                        : s.temp_password
+                            ? `<span class="badge badge-info">OTP: ${s.temp_password}</span>`
+                            : '<span class="badge badge-pass">Password Set</span>'}</td>
                     <td>
                         <button class="secondary" onclick="editStudent(${s.id})">Edit</button>
                         <button class="secondary" onclick="clearFeesAndRegister(${s.id})">Clear Fees</button>
+                        <button class="secondary" onclick="generateStudentPortalClaimCode(${s.id})">Issue Signup Code</button>
                         <button class="secondary" onclick="resetOTP('students', ${s.id})">Reset OTP</button>
                         <button class="danger" onclick="deleteItem('students', ${s.id})">Delete</button>
                     </td>
@@ -834,19 +868,36 @@
         if (lookupError) { toast('Could not generate a registration number: ' + lookupError.message, 'error'); return; }
         const reg_number = nextStudentRegNumber(admissionYear, existingStudents || []);
 
-        const otp = generateOTP();
+        const claimCode = createPortalClaimCode();
+        const profileInfo = { portal_claim_hash: await hashPassword(claimCode) };
         const { error } = await supabase.from('students').insert({
             name, reg_number, class_name, fees,
-            temp_password: otp, must_change_password: true,
+            temp_password: null, must_change_password: true,
             subject_grades: {}, payments: [], past_results: [], fee_items: [],
+            profile_info: profileInfo,
             headteacher_remark: '',
             registration_status: fees <= 0 ? 'Registered' : 'Pending'
         });
         if (error) { toast('Error: ' + error.message, 'error'); return; }
         document.getElementById('studentName').value = '';
         document.getElementById('studentFees').value = '';
-        toast(`Student registered as ${reg_number}. Temporary password: ${otp}`, 'success', 6000);
+        toast(`Student record created as ${reg_number}. Share portal signup code ${claimCode} with the student.`, 'success', 10000);
         loadAll();
+    };
+
+    window.generateStudentPortalClaimCode = async function(id) {
+        const student = students.find(item => item.id === id);
+        if (!student) return;
+        const claimCode = createPortalClaimCode();
+        const profileInfo = {
+            ...(student.profile_info && typeof student.profile_info === 'object' ? student.profile_info : {}),
+            portal_claim_hash: await hashPassword(claimCode)
+        };
+        const { error } = await supabase.from('students').update({ profile_info: profileInfo }).eq('id', id);
+        if (error) { toast('Could not issue signup code: ' + error.message, 'error'); return; }
+        student.profile_info = profileInfo;
+        toast(`Portal signup code for ${student.name}: ${claimCode}`, 'success', 10000);
+        renderStudents();
     };
 
     window.addTeacher = async function() {
